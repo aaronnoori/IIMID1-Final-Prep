@@ -16,11 +16,7 @@
     <nav class="main" id="mainNav">
       <a href="#home" data-view="home">Home</a>
       <a href="#quiz" data-view="quiz">Practice quiz</a>
-      <a href="#t-cell-lab" data-view="t-cell-lab">T cell lab</a>
-      <a href="#b-cell-lab" data-view="b-cell-lab">B cell lab</a>
-      <a href="#antibody-lab" data-view="antibody-lab">Antibody lab</a>
-      <a href="#hyper-lab" data-view="hyper-lab">Hypersensitivity lab</a>
-      <a href="#tolerance-lab" data-view="tolerance-lab">Tolerance lab</a>
+      <a href="#animations" data-view="animations">Animated mechanisms</a>
       <a href="#cytokine-match" data-view="cytokine-match">Cytokine match</a>
       <a href="#summary" data-view="summary">Summary sheets</a>
     </nav>
@@ -33,7 +29,7 @@
   <section class="view" id="view-home">
     <div class="eyebrow">MBS-5150 · IIMID · Dr. Ozzie (Ou Zhang)</div>
     <h2 class="title">IIMID Immunology Study Tools</h2>
-    <p class="lede">Clinical-vignette practice questions, interactive models you can knock genes out of, and condensed summary sheets — now across five lectures: cell-mediated immunity, B cell activation, humoral effector mechanisms, hypersensitivity, and immunologic tolerance &amp; autoimmunity.</p>
+    <p class="lede">Clinical-vignette practice questions, animated mechanisms, and condensed summary sheets — now across five lectures: cell-mediated immunity, B cell activation, humoral effector mechanisms, hypersensitivity, and immunologic tolerance &amp; autoimmunity.</p>
     <div class="card" id="homeCov" style="margin-bottom:18px"></div>
     <div class="grid g2">
       <div class="card feature">
@@ -43,34 +39,10 @@
         <a class="btn primary" href="#quiz">Open the quiz →</a>
       </div>
       <div class="card feature">
-        <h3>🧫 T Cell Lab</h3>
-        <p>Build the immunological synapse, steer Th0 differentiation, and test CTL killing pathways.</p>
-        <ul><li>Signal 1 / Signal 2 / CTLA-4 / PD-1 toggles</li><li>Cytokine milieu → Th1, Th2, Th17 with M1/M2 outcome</li><li>Perforin vs Fas-FasL knockouts</li></ul>
-        <a class="btn primary" href="#t-cell-lab">Enter the lab →</a>
-      </div>
-      <div class="card feature">
-        <h3>🧬 B Cell Lab</h3>
-        <p>Predict the antibody response for any antigen and defect, then run a germinal center.</p>
-        <ul><li>Td vs Ti vs conjugate vaccine</li><li>C3d/CR2, FcγRIIB, CD40L and AID toggles</li><li>Somatic hypermutation &amp; selection simulator</li></ul>
-        <a class="btn primary" href="#b-cell-lab">Enter the lab →</a>
-      </div>
-      <div class="card feature">
-        <h3>🛡 Antibody Lab</h3>
-        <p>Humoral effector mechanisms: see what each isotype does, and what breaks when a receptor is missing.</p>
-        <ul><li>Isotype × effector matrix with Fab-only, FcγRI, CD16, FcεRI, C3, FcRn and pIgR knockouts</li><li>FcRn recycling with endosome and blood pH sliders</li><li>Maternal IgG and milk IgA in the first year</li></ul>
-        <a class="btn primary" href="#antibody-lab">Enter the lab →</a>
-      </div>
-      <div class="card feature">
-        <h3>⚡ Hypersensitivity Lab</h3>
-        <p>Classify any reaction from two facts, then pull all four types apart.</p>
-        <ul><li>Reaction builder: immune reactant × antigen location → the type, with the eight non-pairings explained</li><li>Type I kinetics: block the IgE switch, FcεRI, histamine, leukotrienes or transcription</li><li>Type II: stimulating vs blocking vs opsonizing antibody on four targets</li><li>Type III: scrub through serum sickness day by day, with complement and neutrophils removable</li><li>Type IV: four antigens × CD4 cytokines, CD8 killing and macrophage activation</li></ul>
-        <a class="btn primary" href="#hyper-lab">Enter the lab →</a>
-      </div>
-      <div class="card feature">
-        <h3>🛑 Tolerance Lab</h3>
-        <p>Walk a self-reactive lymphocyte through every checkpoint and break them one at a time.</p>
-        <ul><li>Central: AIRE, negative selection, receptor editing, antigen avidity</li><li>Peripheral: costimulation, Tregs, IL-2, CTLA-4, PD-1, TGF-β milieu</li><li>Breaking tolerance: risk genes plus mimicry or bystander activation</li></ul>
-        <a class="btn primary" href="#tolerance-lab">Enter the lab →</a>
+        <h3>🎞 Animated Mechanisms</h3>
+        <p>Four mechanisms that are easier to see moving than to read about. Flip the switch and watch the motion change.</p>
+        <ul><li>FcRn recycling: normal vs FcRn absent</li><li>AIRE and negative selection: normal vs AIRE-deficient</li><li>Type I hypersensitivity, step by step: first exposure vs re-exposure</li><li>CD40L and class switching: normal vs CD40L-deficient</li></ul>
+        <a class="btn primary" href="#animations">Watch them →</a>
       </div>
       <div class="card feature">
         <h3>🧩 Cytokine Match</h3>
@@ -114,82 +86,21 @@
     </div>
   </section>
 
-  <!-- ================= T CELL LAB ================= -->
-  <section class="view" id="view-t-cell-lab">
-    <div class="eyebrow">Interactive models · Cell-mediated immunity</div>
-    <h2 class="title">T Cell Lab</h2>
-    <p class="lede">Flip the switches and watch the outcome change. Each model is built around a critical concept from the review handout.</p>
-    <div class="subnav" data-group="t">
-      <button data-model="t-act" class="on">① Activation &amp; regulation</button>
-      <button data-model="t-th">② Th differentiation</button>
-      <button data-model="t-ctl">③ CTL killing</button>
+  <!-- ================= ANIMATED MECHANISMS ================= -->
+  <section class="view" id="view-animations">
+    <div class="eyebrow">Animated mechanisms</div>
+    <h2 class="title">Watch the mechanism</h2>
+    <p class="lede">Four of the hardest mechanisms in the course, animated. Each has one switch that changes what you see happen.</p>
+    <div class="subnav" data-group="x">
+      <button data-model="x-fcrn" class="on">① FcRn recycling <span class="chip e">Effector</span></button>
+      <button data-model="x-aire">② AIRE &amp; negative selection <span class="chip a">Tolerance</span></button>
+      <button data-model="x-type1">③ Type I hypersensitivity <span class="chip h">Hypersensitivity</span></button>
+      <button data-model="x-cd40">④ CD40L &amp; class switching <span class="chip b">B cell</span></button>
     </div>
-    <div class="model on" id="m-t-act"></div>
-    <div class="model" id="m-t-th"></div>
-    <div class="model" id="m-t-ctl"></div>
-  </section>
-
-  <!-- ================= B CELL LAB ================= -->
-  <section class="view" id="view-b-cell-lab">
-    <div class="eyebrow">Interactive models · Humoral immunity</div>
-    <h2 class="title">B Cell Lab</h2>
-    <p class="lede">Pick an antigen, add or break pieces of the machinery, and predict the antibody profile before you look.</p>
-    <div class="subnav" data-group="b">
-      <button data-model="b-act" class="on">① Activation &amp; isotype predictor</button>
-      <button data-model="b-gc">② Germinal center simulator</button>
-    </div>
-    <div class="model on" id="m-b-act"></div>
-    <div class="model" id="m-b-gc"></div>
-  </section>
-
-  <!-- ================= ANTIBODY LAB ================= -->
-  <section class="view" id="view-antibody-lab">
-    <div class="eyebrow">Interactive models · Humoral effector mechanisms</div>
-    <h2 class="title">Antibody Lab</h2>
-    <p class="lede">The Fab region binds; the Fc region decides what happens next. Knock out receptors and transport systems and predict what each isotype can still do.</p>
-    <div class="subnav" data-group="e">
-      <button data-model="e-iso" class="on">① Isotype × effector matrix</button>
-      <button data-model="e-fcrn">② FcRn recycling</button>
-      <button data-model="e-infant">③ Maternal → infant transfer</button>
-    </div>
-    <div class="model on" id="m-e-iso"></div>
-    <div class="model" id="m-e-fcrn"></div>
-    <div class="model" id="m-e-infant"></div>
-  </section>
-
-
-  <!-- ================= HYPERSENSITIVITY LAB ================= -->
-  <section class="view" id="view-hyper-lab">
-    <div class="eyebrow">Interactive models · Hypersensitivity and related diseases</div>
-    <h2 class="title">Hypersensitivity Lab</h2>
-    <p class="lede">Two questions classify any reaction: what is the immune reactant, and where is the antigen. Build reactions from those parts, then take each of the four types apart.</p>
-    <div class="subnav" data-group="h">
-      <button data-model="h-build" class="on">① Reaction builder</button>
-      <button data-model="h-one">② Type I: sensitization &amp; mediators</button>
-      <button data-model="h-two">③ Type II: what the antibody does</button>
-      <button data-model="h-three">④ Type III: immune complexes</button>
-      <button data-model="h-four">⑤ Type IV: T cell effectors</button>
-    </div>
-    <div class="model on" id="m-h-build"></div>
-    <div class="model" id="m-h-one"></div>
-    <div class="model" id="m-h-two"></div>
-    <div class="model" id="m-h-three"></div>
-    <div class="model" id="m-h-four"></div>
-  </section>
-
-  <!-- ================= TOLERANCE LAB ================= -->
-  <section class="view" id="view-tolerance-lab">
-    <div class="eyebrow">Interactive models · Immunologic tolerance and autoimmunity</div>
-    <h2 class="title">Tolerance Lab</h2>
-    <p class="lede">Follow a self-reactive lymphocyte through each checkpoint. Break one and see what escapes, then add a genetic background and an infection.</p>
-    <div class="subnav" data-group="a">
-      <button data-model="a-central" class="on">① Central tolerance</button>
-      <button data-model="a-periph">② Peripheral T cell tolerance</button>
-      <button data-model="a-break">③ Breaking tolerance</button>
-    </div>
-    <div class="model on" id="m-a-central"></div>
-    <div class="model" id="m-a-periph"></div>
-    <div class="model" id="m-a-break"></div>
+    <div class="model on" id="m-x-fcrn"></div>
+    <div class="model" id="m-x-aire"></div>
+    <div class="model" id="m-x-type1"></div>
+    <div class="model" id="m-x-cd40"></div>
   </section>
 
   <!-- ================= CYTOKINE MATCH ================= -->
@@ -217,7 +128,7 @@
   <section class="view" id="view-summary">
     <div class="eyebrow">Summary sheets</div>
     <h2 class="title">High-yield tables</h2>
-    <p class="lede">Condensed from the IIMID review handouts. Use these to check yourself after the labs.</p>
+    <p class="lede">Condensed from the IIMID review handouts. Use these to check yourself after the animations and quiz.</p>
     <div class="grid" style="gap:18px">
       <div class="card"><h3>T cell activation <span class="chip t">Cell-mediated</span></h3><div class="tablewrap"><table class="sheet">
         <tr><th>Component</th><th>T cell side</th><th>APC side</th><th>Effect</th></tr>
@@ -353,10 +264,7 @@
 <script src="js/lec-effector.js"></script>
 <script src="js/lec-hyper.js"></script>
 <script src="js/lec-tolerance.js"></script>
-<script src="js/models.js"></script>
-<script src="js/lab-effector.js"></script>
-<script src="js/lab-hyper.js"></script>
-<script src="js/lab-tolerance.js"></script>
+<script src="js/anim.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/match.js"></script>
 <script src="js/app.js"></script>

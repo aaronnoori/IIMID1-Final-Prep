@@ -1,6 +1,6 @@
 /* Routing, theme, sub-navigation */
 (() => {
-  const views = ["home", "quiz", "t-cell-lab", "b-cell-lab", "antibody-lab", "hyper-lab", "tolerance-lab", "cytokine-match", "summary"];
+  const views = ["home", "quiz", "animations", "cytokine-match", "summary"];
   function route() {
     const h = location.hash.replace("#", "");
     const v = views.includes(h) ? h : "home";
@@ -46,13 +46,10 @@
           return `<span class="chip ${cls}">${label} · ${n}</span>`;
         }).join("")}
       </div>
-      <p class="note" style="margin-bottom:0">${QUESTIONS.length} questions in total, ${figs} of them built around a figure or a set of experimental results. Every lecture now has an interactive lab and its own quick sheets.</p>`;
+      <p class="note" style="margin-bottom:0">${QUESTIONS.length} questions in total, ${figs} of them built around a figure or a set of experimental results. Four key mechanisms are animated, and every lecture has its own quick sheets.</p>`;
   })();
 
-  Models.init();
-  EffLab.init();
-  HyperLab.init();
-  TolLab.init();
+  Anim.init();
   Quiz.init();
   Match.init();
   route();
