@@ -310,3 +310,19 @@ table.mkbreak td{vertical-align:middle}
 tr.weak td{background:var(--badbg)}
 .mkside-btns{display:flex;flex-direction:column;gap:6px;margin-top:12px}
 .mkside-btns .btn{justify-content:center}
+
+/* ===== Th differentiation diagram (Summary sheets) ===== */
+.thd-stage{padding:6px 4px}
+svg.thd{display:block;width:100%;height:auto;max-width:860px;margin:0 auto}
+.thd-node{fill:color-mix(in srgb,var(--t) 24%,var(--panel));stroke:var(--t);stroke-width:2.5}
+.thd-nt{fill:var(--ink);font-size:20px;font-weight:700;text-anchor:middle}
+.thd-arr{stroke:var(--muted);stroke-width:2}
+.thd-head{fill:var(--muted)}
+.thd-in{fill:var(--h);font-size:19px;font-weight:700}
+.thd-out{fill:var(--bad);font-size:20px;font-weight:700;text-anchor:middle}
+.thd-star{fill:var(--warn);stroke:color-mix(in srgb,var(--warn) 60%,var(--ink));stroke-width:1}
+.thd-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:.82rem;color:var(--muted)}
+.thd-legend>span{display:inline-flex;align-items:center;gap:6px}
+.thd-key{display:inline-block;width:14px;height:4px;border-radius:2px}
+.thd-key.in{background:var(--h)}.thd-key.out{background:var(--bad)}
+.thd-kstar{color:var(--warn);font-size:1rem}
