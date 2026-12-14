@@ -1,5 +1,5 @@
 /* Animated mechanisms: FcRn recycling · AIRE negative selection · Type I hypersensitivity · CD40L class switching
-   · germinal center selection · T-cell synapse & anergy
+   · germinal center selection · T-cell synapse & anergy · Type II, III and IV hypersensitivity
    Every scene is a pure render(t, mode) on top of one requestAnimationFrame loop.
    Scenes only tick while their tab is visible. All element references are local (no ids). */
 const Anim = (() => {
@@ -1023,6 +1023,543 @@ const Anim = (() => {
     return { root, tp, render };
   }
 
+  /* ---------- helpers for the type II–IV scenes ---------- */
+  function renameSteps(ui, names) { [...ui.stepEl.children].forEach((c, i) => { c.textContent = (i + 1) + " · " + names[i]; }); }
+  // point on an ellipse with its outward normal; rotAb = rotation that points an antibody's Fab arms at the surface
+  function ell(cx, cy, rx, ry, deg) {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    let nx = c / rx, ny = s / ry; const n = Math.hypot(nx, ny); nx /= n; ny /= n;
+    return { x: cx + rx * c, y: cy + ry * s, nx, ny, rotAb: Math.atan2(-nx, ny) * 180 / Math.PI };
+  }
+  const showFor = (legEl, v) => legEl.querySelectorAll("[data-m]").forEach(s => { s.style.display = s.dataset.m === v ? "" : "none"; });
+  function neutrophil(parent) { const g = S("g", {}, parent); S("circle", { r: 17, class: "neut" }, g); S("path", { d: "M-9,2 C-12,-6 -4,-9 -2,-3 C0,-10 8,-8 6,-1 C12,0 9,8 3,6 C0,10 -6,9 -6,4 C-11,7 -12,4 -9,2 Z", class: "neutnuc" }, g); return g; }
+  const TRI = "M0,-5 L5,4 L-5,4 Z", DIA = "M0,-6 L6,0 L0,6 L-6,0 Z";
+
+  /* =====================================================================
+     7. Type II hypersensitivity: cytotoxic (Rh hemolysis) vs receptor dysfunction (MG, Graves')
+     ===================================================================== */
+  function typeTwo(root) {
+    const NAMES = {
+      cyto: ["IgG binds RBCs", "Complement", "Phagocytosis", "Lysis & ADCC", "Hemolysis"],
+      rec: ["Normal signaling", "Anti-AChR binds", "ACh blocked", "Anti-TSHR stimulates", "No cells killed"]
+    };
+    const ui = shell(root, {
+      steps: NAMES.cyto, clickSteps: true, dur: 16, loop: true,
+      legend: `<span><svg width="16" height="18" viewBox="-10 -13 20 28"><path d="M0,1 L0,13 M0,1 L-7,-8 M0,1 L7,-8" class="abs c-igg"/></svg> IgG autoantibody</span>
+               <span data-m="cyto"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="3.5" class="rhag"/></svg> Rh D antigen</span>
+               <span data-m="cyto"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="4" class="c3b"/></svg> C3b</span>
+               <span data-m="cyto"><svg width="12" height="12" viewBox="-6 -6 12 12"><path d="${TRI}" class="c5a"/></svg> C3a / C5a</span>
+               <span data-m="cyto"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="3" class="nkgran"/></svg> NK granules</span>
+               <span data-m="rec"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="4" class="ach"/></svg> ACh</span>
+               <span data-m="rec"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="3.5" class="na"/></svg> Na⁺</span>
+               <span data-m="rec"><svg width="12" height="12" viewBox="-6 -6 12 12"><path d="${TRI}" class="tsh"/></svg> TSH</span>
+               <span data-m="rec"><svg width="12" height="12" viewBox="-6 -6 12 12"><rect x="-3.5" y="-3.5" width="7" height="7" class="t34"/></svg> thyroid hormone</span>`
+    });
+    let mode = "cyto";
+    const tp = ui.tp, svg = ui.svg, legEl = ui.card.querySelector(".anim-legend");
+    const gC = S("g", {}, svg), gR = S("g", {}, svg);
+    const setMode = v => { mode = v; renameSteps(ui, NAMES[v]); showFor(legEl, v); gC.style.display = v === "cyto" ? "" : "none"; gR.style.display = v === "rec" ? "" : "none"; };
+    switchCtl(ui.ctrls, "Antibody effect", [["cyto", "Cytotoxic (Rh hemolysis)"], ["rec", "Receptor dysfunction"]], v => { setMode(v); tp.reset(); });
+    const B = bounds([3, 3, 3.2, 3.6, 3.2]), END = B[5];
+    ui.onStep = i => { tp.t = B[i] + .01; };
+
+    /* ---- cytotoxic ---- */
+    S("rect", { x: 10, y: 10, width: 780, height: 300, rx: 10, class: "blood" }, gC);
+    T(gC, 24, 32, "Fetal blood", "lab small");
+    T(gC, 400, 32, "Rh⁺ fetal red cells", "lab ink small", "middle");
+    const mac = S("g", {}, gC); // drawn behind the red cells so the engulfed cell shows inside it
+    const RBC = [{ x: 160, y: 128 }, { x: 400, y: 128 }, { x: 640, y: 128 }], RX = 54, RY = 32;
+    const AG = [-125, -55, 160, 20, 95], ABA = [-125, -55], C3A = [-160, -90, -20, 130, 55];
+    const rbcs = RBC.map(c => {
+      const g = S("g", {}, gC);
+      S("ellipse", { rx: RX, ry: RY, class: "rbc" }, g); S("ellipse", { rx: 28, ry: 13, class: "rbcin" }, g);
+      AG.forEach(d => { const p = ell(0, 0, RX, RY, d); S("circle", { cx: p.x, cy: p.y, r: 3.5, class: "rhag" }, g); });
+      const c3 = C3A.map(d => { const p = ell(0, 0, RX + 1, RY + 1, d); return S("circle", { cx: p.x, cy: p.y, r: 4.2, class: "c3b" }, g); });
+      const ghost = S("ellipse", { cx: c.x, cy: c.y, rx: RX, ry: RY, class: "ghost" }, gC);
+      return { g, c, c3, ghost };
+    });
+    const rhLab = T(gC, 300, 206, "Rh D antigen", "lab small", "middle");
+    const rhLead = S("path", { d: "M318,194 L347,146", class: "leader" }, gC);
+    const igg = [];
+    RBC.forEach((c, k) => ABA.forEach((d, j) => { const p = ell(c.x, c.y, RX, RY, d); igg.push({ g: ab(gC, "c-igg"), p, k, d0: .2 + k * .55 + j * .25 }); }));
+    const c5 = [];
+    RBC.forEach((c, k) => [0, 1].forEach(j => c5.push({ x: c.x - 20 + j * 40, y: c.y + RY, d: k * .3 + j * .45, el: S("path", { d: TRI, class: "c5a" }, gC) })));
+    const c5Lab = T(gC, 400, 262, "C3a, C5a: recruit leukocytes", "lab small", "middle");
+    // macrophage (enters from the left under RBC1)
+    S("path", { d: "M-50,6 C-56,-30 -24,-50 0,-46 C26,-50 56,-30 50,4 C54,34 26,46 0,44 C-28,48 -54,34 -50,6 Z", class: "macro" }, mac);
+    S("circle", { cx: -24, cy: 22, r: 11, class: "nuc" }, mac);
+    const macLab = T(gC, 160, 298, "Macrophage (FcR, C3b receptor)", "lab small", "middle");
+    // MAC pores on RBC2
+    const pores = [-150, -95, -35, 30, 150].map(d => { const p = ell(RBC[1].x, RBC[1].y, RX, RY, d); return S("circle", { cx: p.x, cy: p.y, r: 5, class: "pore" }, gC); });
+    const macpLab = T(gC, 400, 196, "Complement MAC: lysis", "lab small", "middle");
+    const frags = [0, 1, 2, 3, 4, 5].map(i => ({ a: i * Math.PI / 3 + .3, el: S("circle", { r: 4, class: "rbcin" }, gC) }));
+    // NK cell (enters from the right under RBC3)
+    const nk = S("g", {}, gC);
+    S("circle", { r: 32, class: "nk" }, nk); S("circle", { cx: 6, cy: 6, r: 11, class: "nuc" }, nk);
+    [[-14, -8], [-6, -18], [10, -16], [18, -4]].forEach(([x, y]) => S("circle", { cx: x, cy: y, r: 3, class: "nkgran" }, nk));
+    const nkLab = T(gC, 640, 298, "NK cell: ADCC", "lab small", "middle");
+    const gran = [0, 1, 2, 3, 4].map(i => ({ d: i * .18, x: 640 - 16 + i * 8, el: S("circle", { r: 3, class: "nkgran" }, gC) }));
+    // intact-RBC tally + badge
+    T(gC, 24, 372, "Intact RBCs", "lab ink small");
+    const tally = [0, 1, 2].map(i => { const g = S("g", {}, gC); S("ellipse", { rx: 16, ry: 10, class: "rbc" }, g); const x = S("path", { d: "M-10,-10 L10,10 M10,-10 L-10,10", class: "xmark thin" }, g); tr(g, 130 + i * 44, 368); return { g, x }; });
+    const hBadge = T(gC, 560, 374, "Fetal anemia (hydrops in the Rh case)", "lab badtxt", "middle");
+
+    /* ---- receptor dysfunction ---- */
+    S("rect", { x: 10, y: 10, width: 384, height: 400, rx: 10, class: "panel" }, gR);
+    S("rect", { x: 406, y: 10, width: 384, height: 400, rx: 10, class: "panel" }, gR);
+    T(gR, 202, 32, "Neuromuscular junction · MG", "lab ink small", "middle");
+    T(gR, 598, 32, "Thyroid follicular cell · Graves'", "lab ink small", "middle");
+    // nerve terminal + vesicles
+    S("path", { d: "M80,44 L320,44 L320,104 C320,124 300,130 280,130 L120,130 C100,130 80,124 80,104 Z", class: "nerve" }, gR);
+    T(gR, 200, 66, "Nerve terminal", "lab small", "middle");
+    [110, 150, 250, 290].forEach(x => S("circle", { cx: x, cy: 104, r: 9, class: "ves" }, gR));
+    // muscle + AChR channels
+    S("rect", { x: 26, y: 246, width: 352, height: 82, rx: 8, class: "muscle" }, gR);
+    const muscleGlow = S("rect", { x: 26, y: 246, width: 352, height: 82, rx: 8, class: "muscleon" }, gR);
+    T(gR, 366, 320, "Muscle cell", "lab small", "end");
+    const CH = [120, 200, 280];
+    CH.forEach(x => S("path", { d: `M${x - 9},226 L${x - 9},258 M${x + 9},226 L${x + 9},258`, class: "achr" }, gR));
+    T(gR, 296, 248, "AChR", "lab small");
+    T(gR, 106, 164, "ACh", "lab small", "end");
+    T(gR, 62, 296, "Na⁺ in", "lab small", "middle");
+    const ach = [], na = [];
+    CH.forEach((x, j) => [0, 1].forEach(k => { ach.push({ x, j, ph: j * .33 + k * .5, el: S("circle", { r: 4.5, class: "ach" }, gR) }); na.push({ x, j, ph: j * .33 + k * .5, el: S("circle", { r: 3.5, class: "na" }, gR) }); }));
+    const mgAb = CH.map(x => ({ x, g: ab(gR, "c-igg") }));
+    const mgLab = T(gR, 296, 214, "anti-AChR IgG", "lab small");
+    T(gR, 30, 364, "Muscle contraction", "lab small");
+    S("rect", { x: 30, y: 374, width: 344, height: 12, rx: 6, class: "meter" }, gR);
+    const mFill = S("rect", { x: 30, y: 374, height: 12, rx: 6, class: "meterfill" }, gR);
+    const mBadge = T(gR, 374, 364, "Weakness", "lab small badtxt", "end");
+    // thyroid cell + TSH receptors
+    S("rect", { x: 436, y: 200, width: 324, height: 112, rx: 14, class: "follic" }, gR);
+    const tNuc = S("circle", { cx: 598, cy: 262, r: 18, class: "nuc" }, gR);
+    T(gR, 750, 302, "Thyroid cell", "lab small", "end");
+    const TR = [520, 600, 680];
+    TR.forEach(x => S("path", { d: `M${x},200 L${x},188 M${x - 8},176 L${x - 8},186 Q${x},194 ${x + 8},186 L${x + 8},176`, class: "tshr" }, gR));
+    T(gR, 776, 182, "TSH receptor", "lab small", "end");
+    T(gR, 598, 56, "TSH from pituitary", "lab small", "middle");
+    const noTsh = T(gR, 598, 76, "TSH low: not needed", "lab small badtxt", "middle");
+    const tsh = TR.map((x, j) => ({ x, ph: j * .3, el: S("path", { d: TRI, class: "tsh" }, gR) }));
+    const sigs = TR.map(x => S("path", { d: `M${x},202 Q${(x + 598) / 2},${x === 600 ? 226 : 214} 598,244`, class: "route sig" }, gR));
+    const gvAb = TR.map(x => ({ x, g: ab(gR, "c-igg") }));
+    const gvLab = T(gR, 776, 150, "anti-TSHR IgG", "lab small", "end");
+    const hor = [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ k, x: 470 + k * 36, el: S("rect", { x: -4, y: -4, width: 8, height: 8, class: "t34" }, gR) }));
+    T(gR, 426, 364, "Thyroid hormone", "lab small");
+    S("rect", { x: 426, y: 374, width: 344, height: 12, rx: 6, class: "meter" }, gR);
+    const hFill = S("rect", { x: 426, y: 374, height: 12, rx: 6, class: "meterfill" }, gR);
+    const gBadge = T(gR, 770, 364, "Hyperthyroidism", "lab small badtxt", "end");
+
+    const CAP = {
+      cyto: [
+        "Type II antibodies bind fixed antigens. In the Rh case, maternal anti-D IgG crosses the placenta and coats the D antigen on fetal red cells.",
+        "Bound IgG activates complement. C3b coats (opsonizes) the cells, and C3a and C5a are released to recruit leukocytes.",
+        "Phagocytes bind the coated cell through Fc receptors (IgG) and C3b receptors, then engulf it, mostly in the spleen.",
+        "Complement can finish with the membrane attack complex (lysis), and NK cells kill IgG-coated cells by ADCC.",
+        "Red cells are destroyed faster than they are made: hemolytic anemia. Damage is limited to the cells that carry the antigen."],
+      rec: [
+        "Normally ACh opens its receptor channel so Na⁺ enters the muscle, and TSH binds its receptor so the thyroid cell makes hormone.",
+        "In myasthenia gravis, IgG autoantibodies bind the acetylcholine receptor on the muscle cell.",
+        "The antibody sits on the ACh binding site. ACh can't bind, no Na⁺ enters, no action potential: muscle weakness that worsens with use.",
+        "In Graves' disease, IgG against the TSH receptor acts like TSH. It keeps the receptor on even when TSH is low, so hormone output rises.",
+        "Neither cell is destroyed. Type II antibodies can block or stimulate a receptor and change cell function without killing it."]
+    };
+    setMode("cyto");
+
+    function renderCyto(t) {
+      // IgG docking
+      igg.forEach(a => {
+        const f = ease(seg(t, a.d0, a.d0 + 1.3)), x = a.p.x + a.p.nx * 13, y = a.p.y + a.p.ny * 13;
+        let gx = lerp(x + a.p.nx * 110, x, f), gy = lerp(y + a.p.ny * 110 - 30, y, f), s = 1, o = seg(t, a.d0, a.d0 + .3);
+        if (a.k === 0) { const fe = ease(seg(t, B[2] + .6, B[2] + 2.4)); gx = lerp(gx, 160 + (gx - 160) * .5, fe); gy = lerp(gy, 236 + (gy - 128) * .5, fe); s = 1 - .45 * fe; }
+        if (a.k === 1) o *= 1 - seg(t, B[3] + 1.4, B[3] + 2);
+        if (a.k === 2) o *= 1 - seg(t, B[3] + 2.4, B[3] + 3.2);
+        tr(a.g, gx, gy, a.p.rotAb, s); op(a.g, o);
+      });
+      op(rhLab, 1 - seg(t, B[1], B[1] + .4)); op(rhLead, 1 - seg(t, B[1], B[1] + .4));
+      // C3b on cells
+      rbcs.forEach((r, k) => r.c3.forEach((c, j) => op(c, seg(t, B[1] + .3 + k * .25 + j * .12, B[1] + .7 + k * .25 + j * .12))));
+      c5.forEach(c => { const f = seg(t, B[1] + .6 + c.d, B[1] + 2.2 + c.d); tr(c.el, c.x + Math.sin(f * 5) * 6, lerp(c.y + 4, c.y + 92, f), f * 120); op(c.el, seg(f, 0, .1) * (1 - seg(f, .75, 1)) * (t < B[2] + .3 ? 1 : 0)); });
+      op(c5Lab, seg(t, B[1] + .8, B[1] + 1.2) * (1 - seg(t, B[2], B[2] + .4)));
+      // RBC1: macrophage engulfs
+      const fm = ease(seg(t, B[2], B[2] + 1)), fe = ease(seg(t, B[2] + .6, B[2] + 2.4));
+      tr(mac, lerp(-70, 160, fm), 238, 0, 1 + .12 * Math.sin(fe * Math.PI)); op(mac, seg(t, B[2], B[2] + .3));
+      op(macLab, seg(t, B[2] + .5, B[2] + .9));
+      tr(rbcs[0].g, 160, lerp(128, 236, fe), 0, 1 - .55 * fe); op(rbcs[0].g, 1 - .55 * seg(t, B[2] + 1.6, B[2] + 2.6));
+      op(rbcs[0].ghost, 0);
+      // RBC2: MAC pores, lysis
+      pores.forEach((p, j) => op(p, seg(t, B[3] + j * .12, B[3] + .3 + j * .12) * (1 - seg(t, B[3] + 1.6, B[3] + 2))));
+      op(macpLab, seg(t, B[3] + .2, B[3] + .6) * (1 - seg(t, B[4], B[4] + .4)));
+      const fl = seg(t, B[3] + 1.2, B[3] + 2.2);
+      tr(rbcs[1].g, 400, 128, 0, 1 + .1 * Math.sin(seg(t, B[3] + .6, B[3] + 1.6) * Math.PI / 2) * (1 - fl)); op(rbcs[1].g, 1 - fl);
+      op(rbcs[1].ghost, seg(t, B[3] + 1.6, B[3] + 2.2));
+      frags.forEach(f => { const g = seg(t, B[3] + 1.4, B[3] + 2.8); f.el.setAttribute("cx", 400 + Math.cos(f.a) * lerp(20, 80, g)); f.el.setAttribute("cy", 128 + Math.sin(f.a) * lerp(12, 44, g)); op(f.el, seg(g, 0, .1) * (1 - seg(g, .6, 1))); });
+      // RBC3: NK ADCC
+      const fn = ease(seg(t, B[3], B[3] + 1.1));
+      tr(nk, lerp(860, 640, fn), 222); op(nk, seg(t, B[3], B[3] + .3));
+      op(nkLab, seg(t, B[3] + .6, B[3] + 1));
+      gran.forEach(g => { const f = seg(t, B[3] + 1.1 + g.d, B[3] + 1.7 + g.d); g.el.setAttribute("cx", g.x); g.el.setAttribute("cy", lerp(196, 150, f)); op(g.el, seg(f, 0, .15) * (1 - seg(f, .8, 1))); });
+      const fk = seg(t, B[3] + 2.2, B[3] + 3.2);
+      rbcs[2].g.querySelector(".rbc").classList.toggle("dying", t > B[3] + 1.8);
+      tr(rbcs[2].g, 640, 128, 0, 1 - .2 * fk); op(rbcs[2].g, 1 - fk); op(rbcs[2].ghost, fk);
+      // tally + badge
+      const dead = [t > B[2] + 2.4, t > B[3] + 2.2, t > B[3] + 3.2];
+      tally.forEach((x, i) => { op(x.x, dead[i] ? 1 : 0); x.g.querySelector(".rbc").classList.toggle("dying", dead[i]); });
+      op(hBadge, seg(t, B[4] + .2, B[4] + .7));
+    }
+
+    function renderRec(t) {
+      const P = 1.6;
+      // MG antibodies dock in stage 2
+      const dockAt = j => B[1] + .3 + j * .45 + 1.3;
+      mgAb.forEach((a, j) => { const t0 = B[1] + .3 + j * .45, f = ease(seg(t, t0, t0 + 1.3)); tr(a.g, lerp(a.x - 190, a.x, f), lerp(170, 213, f), 180); op(a.g, seg(t, t0, t0 + .3)); });
+      op(mgLab, seg(t, B[1] + 1.2, B[1] + 1.6));
+      const blocked = j => t > dockAt(j);
+      let openN = 0;
+      ach.forEach(a => {
+        const tt = t + a.ph * P, cyc = Math.floor(tt / P), f = tt / P - cyc, tStart = cyc * P - a.ph * P;
+        const blk = tStart + .55 * P > dockAt(a.j);
+        let x = a.x, y, o = seg(f, 0, .06);
+        if (f < .55) y = lerp(132, blk ? 186 : 222, f / .55);
+        else if (blk) { const g = (f - .55) / .45; x = a.x + (a.j === 0 ? -1 : 1) * 26 * g; y = 186 - 30 * Math.sin(g * Math.PI * .6); o *= 1 - g; }
+        else { y = 222; o *= 1 - seg(f, .8, 1); }
+        a.el.setAttribute("cx", x); a.el.setAttribute("cy", y); op(a.el, o);
+        const n = na.find(q => q.x === a.x && q.ph === a.ph);
+        const fn = seg(f, .58, .95);
+        n.el.setAttribute("cx", a.x); n.el.setAttribute("cy", lerp(212, 300, fn)); op(n.el, !blk && f > .58 ? seg(fn, 0, .1) * (1 - seg(fn, .8, 1)) : 0);
+        if (!blk && f > .58 && f < .95) openN++;
+      });
+      const mLevel = 1 - .85 * ease(seg(t, dockAt(0), B[2] + 1.6));
+      mFill.setAttribute("width", (344 * mLevel).toFixed(1));
+      mFill.classList.toggle("low", mLevel < .5);
+      op(muscleGlow, Math.min(1, openN / 3) * mLevel);
+      op(mBadge, seg(t, B[2] + 1, B[2] + 1.5));
+      // Graves: antibodies dock in stage 4, TSH fades, output rises
+      gvAb.forEach((a, j) => { const t0 = B[3] + j * .35, f = ease(seg(t, t0, t0 + 1.2)); tr(a.g, lerp(a.x + 140, a.x, f), lerp(120, 163, f), 180); op(a.g, seg(t, t0, t0 + .3)); });
+      op(gvLab, seg(t, B[3] + .9, B[3] + 1.3));
+      const tshGone = seg(t, B[3] + 1.2, B[3] + 2.4);
+      tsh.forEach(s => {
+        const tt = t + s.ph * P, f = (tt / P) % 1;
+        const y = f < .5 ? lerp(84, 176, f / .5) : 176;
+        tr(s.el, s.x, y, 180); op(s.el, seg(f, 0, .06) * (1 - seg(f, .85, 1)) * (1 - tshGone));
+      });
+      op(noTsh, tshGone);
+      const gvOn = seg(t, B[3] + .8, B[3] + 2);
+      sigs.forEach((p, j) => { const tt = t + tsh[j].ph * P, f = (tt / P) % 1; const nat = f > .5 && f < .95 ? 1 : 0; op(p, Math.max(nat * (1 - tshGone), gvOn)); draw(p, 1); });
+      tNuc.classList.toggle("lit", true);
+      const hLevel = lerp(.38, 1, ease(seg(t, B[3] + 1, B[4])));
+      hFill.setAttribute("width", (344 * hLevel).toFixed(1));
+      hFill.classList.toggle("low", hLevel > .8);
+      hor.forEach(h => { const f = ((t * (hLevel > .6 ? 1.1 : .7) + h.k * .37) % 1); const vis = h.k < Math.round(lerp(2, 8, hLevel)); h.el.setAttribute("transform", `translate(${(598 + (h.x - 598) * f).toFixed(1)},${lerp(280, 346, f).toFixed(1)})`); op(h.el, vis ? seg(f, 0, .1) * (1 - seg(f, .8, 1)) : 0); });
+      op(gBadge, seg(t, B[3] + 2.2, B[3] + 2.7));
+    }
+
+    function render(t) {
+      const st = stageAt(B, t); ui.setStep(st); ui.setCap(NAMES[mode][st], CAP[mode][st]);
+      if (mode === "cyto") renderCyto(t); else renderRec(t);
+    }
+    return { root, tp, render };
+  }
+
+  /* =====================================================================
+     8. Type III hypersensitivity: immune complexes (serum sickness) vs fixed antigen (type II comparison)
+     ===================================================================== */
+  function typeThree(root) {
+    const NAMES = {
+      ic: ["Soluble antigen", "IgG made (~1 wk)", "Immune complexes", "Deposit + complement", "Neutrophils", "Systemic disease"],
+      fix: ["Fixed antigen", "IgG in blood", "Binds in place", "Complement", "Neutrophils", "Localized disease"]
+    };
+    const ui = shell(root, {
+      steps: NAMES.ic, clickSteps: true, dur: 20, loop: true,
+      legend: `<span><svg width="14" height="14" viewBox="-7 -7 14 14"><path d="${DIA}" class="ag"/></svg> antigen</span>
+               <span><svg width="16" height="18" viewBox="-10 -13 20 28"><path d="M0,1 L0,13 M0,1 L-7,-8 M0,1 L7,-8" class="abs c-igg"/></svg> IgG</span>
+               <span><svg width="12" height="12" viewBox="-6 -6 12 12"><path d="${TRI}" class="c5a"/></svg> C3a / C5a</span>
+               <span><svg width="16" height="16" viewBox="-9 -9 18 18"><circle r="8" class="neut"/></svg> neutrophil</span>
+               <span><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="3" class="enz"/></svg> enzymes</span>`
+    });
+    let mode = "ic";
+    const tp = ui.tp, svg = ui.svg;
+    const B = bounds([2.5, 3, 2.8, 3.4, 4.6, 3.7]), END = B[6];
+    ui.onStep = i => { tp.t = B[i] + .01; };
+    // vessel + tissue
+    S("rect", { x: 10, y: 10, width: 560, height: 172, rx: 10, class: "blood" }, svg);
+    S("rect", { x: 10, y: 182, width: 560, height: 11, class: "endo2" }, svg);
+    S("path", { d: "M10,197 L570,197", class: "bm" }, svg);
+    S("rect", { x: 10, y: 200, width: 560, height: 112, rx: 8, class: "tissuebox" }, svg);
+    T(svg, 22, 30, "Blood", "lab small");
+    T(svg, 562, 216, "Vessel wall", "lab small", "end");
+    T(svg, 22, 302, "Tissue", "lab small");
+    const DX = [110, 230, 350, 470];
+    // free antigens + antibodies (each complex k uses antigens 2k, 2k+1 and antibodies 2k, 2k+1)
+    let seed = 5; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const ags = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x0: 40 + i * 64 + rnd() * 20, y0: 60 + rnd() * 80, ph: rnd() * 6, el: S("path", { d: DIA, class: "ag" }, svg) }));
+    const abs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x0: 70 + ((i * 3) % 8) * 60 + rnd() * 16, y0: 56 + rnd() * 90, r0: rnd() * 360, ph: rnd() * 6, g: ab(svg, "c-igg") }));
+    const fixAg = DX.map(x => [x - 10, x + 10].map(ax => S("path", { d: DIA, class: "ag", transform: `translate(${ax},197) scale(.8)` }, svg)));
+    const freeLab = T(svg, 290, 30, "", "lab small", "middle");
+    const c5 = [];
+    DX.forEach((x, k) => [0, 1, 2].forEach(j => c5.push({ x, k, a: (-30 + j * 60) * Math.PI / 180 + Math.PI / 2, d: j * .4, el: S("path", { d: TRI, class: "c5a" }, svg) })));
+    const neuts = DX.map((x, k) => ({ x, k, g: neutrophil(svg) }));
+    const enz = [];
+    DX.forEach((x, k) => [0, 1, 2].forEach(j => enz.push({ x, k, j, el: S("circle", { r: 3, class: "enz" }, svg) })));
+    const cracks = DX.map(x => S("path", { d: `M${x - 18},186 L${x - 8},196 L${x - 2},188 L${x + 8},198 L${x + 16},189`, class: "crack" }, svg));
+    const neutLab = T(svg, 70, 262, "Neutrophils", "lab small", "middle");
+    // sites panel
+    S("rect", { x: 586, y: 10, width: 204, height: 302, rx: 10, class: "panel" }, svg);
+    const dayLab = T(svg, 688, 40, "", "lab ink", "middle");
+    T(svg, 688, 64, "Where damage shows", "lab small", "middle");
+    const SITES = ["Vessels: vasculitis", "Glomeruli: nephritis", "Joints: arthritis", "Skin: rash", "Fever"];
+    const sites = SITES.map((s, i) => { const y = 98 + i * 38; const d = S("circle", { cx: 608, cy: y - 4, r: 8, class: "sitedot" }, svg); T(svg, 624, y, s, "lab small"); return d; });
+    const sBadge = T(svg, 688, 298, "", "lab", "middle");
+    // serum-sickness course chart
+    const chart = S("g", {}, svg);
+    S("rect", { x: 10, y: 322, width: 780, height: 90, rx: 10, class: "panel" }, chart);
+    T(chart, 24, 342, "Serum sickness course", "lab ink small");
+    T(chart, 200, 342, "horse antigen", "lab small k-ag");
+    T(chart, 300, 342, "anti-horse IgG", "lab small k-igg");
+    T(chart, 410, 342, "symptoms", "lab small k-sym");
+    const X0 = 40, XD = 52, Y0 = 396, YH = 42, dx = d => X0 + d * XD;
+    S("path", { d: `M${X0},${Y0} L${dx(14)},${Y0}`, class: "axis" }, chart);
+    [0, 7, 14].forEach(d => T(chart, dx(d) + (d ? 0 : 2), 408, "day " + d, "lab small", d === 14 ? "end" : d ? "middle" : "start"));
+    const band = S("rect", { x: dx(8), y: Y0 - YH, width: dx(13) - dx(8), height: YH, class: "symband" }, chart);
+    const cAg = S("path", { class: "cv cv-ag" }, chart), cIg = S("path", { class: "cv cv-igg" }, chart);
+    const mark = S("path", { class: "leader" }, chart);
+    const fixNote = T(svg, 400, 372, "No circulating complexes: damage stays where the antigen is", "lab", "middle");
+    const agF = d => d < 7 ? 1 - .04 * d : .72 * Math.exp(-(d - 7) * .6);
+    const igF = d => d < 5.5 ? 0 : 1 - Math.exp(-(d - 5.5) * .45);
+    const curve = (f, d) => { let s = ""; for (let x = 0; x <= d + 1e-6; x += .25) s += (s ? " L" : "M") + dx(x).toFixed(1) + "," + (Y0 - f(x) * YH).toFixed(1); return s || "M0,0"; };
+    const dayAt = t => { const K = [[B[0], 0], [B[1], 1], [B[2], 7], [B[3], 8], [B[5], 11], [END, 14]]; for (let i = 0; i < K.length - 1; i++) if (t <= K[i + 1][0]) return lerp(K[i][1], K[i + 1][1], (t - K[i][0]) / (K[i + 1][0] - K[i][0])); return 14; };
+    const setMode = v => { mode = v; renameSteps(ui, NAMES[v]); chart.style.display = v === "ic" ? "" : "none"; fixNote.style.display = v === "fix" ? "" : "none"; fixAg.flat().forEach(e => e.style.display = v === "fix" ? "" : "none"); };
+    switchCtl(ui.ctrls, "Antigen", [["ic", "Soluble → immune complexes (type III)"], ["fix", "Fixed in tissue (type II, compare)"]], v => { setMode(v); tp.reset(); });
+    setMode("ic");
+
+    const CAP = {
+      ic: [
+        "Type III starts with a soluble antigen. In acute serum sickness, a large dose of foreign protein (horse antivenom) circulates in the blood.",
+        "About a week later, IgG against the horse proteins appears. That delay is the time needed for an IgG-switched response.",
+        "IgG binds the free antigen to form antibody–antigen lattices: immune complexes, floating in the blood.",
+        "Complexes deposit mainly in small vessel walls and activate complement. C3a and C5a are released at each deposit.",
+        "C5a and Fc receptor binding recruit neutrophils. Their enzymes damage the vessel wall: vasculitis.",
+        "Complexes deposit wherever blood flows, so disease is systemic: vasculitis, nephritis, arthritis, rash, fever. It resolves once the antigen is cleared."],
+      fix: [
+        "For comparison, in type II the antigen is fixed in the tissue itself, here in the vessel wall's matrix. Nothing antigenic circulates.",
+        "IgG specific for that fixed antigen circulates in the blood.",
+        "The antibody leaves the blood and binds the antigen in place. No complexes form in the circulation.",
+        "Bound IgG activates complement right there, releasing C3a and C5a.",
+        "Neutrophils are recruited and damage the tissue, the same effector steps as type III.",
+        "Damage is limited to the tissue that carries the antigen, so type II disease is usually localized; type III is usually systemic."]
+    };
+    // complex lattice offsets: [antigen a, antigen b, antibody up, antibody down]
+    const OFF = [{ x: -10, y: -12 }, { x: 10, y: -12 }, { x: 0, y: 0, r: 0 }, { x: 0, y: -24, r: 180 }];
+
+    function render(t) {
+      const IC = mode === "ic";
+      const st = stageAt(B, t); ui.setStep(st); ui.setCap(NAMES[mode][st], CAP[mode][st]);
+      const day = dayAt(t);
+      dayLab.textContent = IC ? "Day " + Math.floor(day) + " after injection" : "Antigen fixed in tissue";
+      // antigens: free (ic) or hidden (fix)
+      ags.forEach((a, i) => {
+        const k = i >> 1, fx = a.x0 + 24 * Math.sin(t * .7 + a.ph), fy = a.y0 + 10 * Math.sin(t * 1.1 + a.ph);
+        const fC = ease(seg(t, B[2] + k * .3, B[2] + k * .3 + 1.5)), fD = ease(seg(t, B[3] + k * .35, B[3] + k * .35 + 1.6));
+        const cx = DX[k], cy = lerp(98, 180, fD), o = OFF[i & 1];
+        tr(a.el, lerp(fx, cx + o.x * .8, fC), lerp(fy, cy + o.y * .8, fC), (1 - fC) * t * 40, .9);
+        op(a.el, IC ? seg(t, 0, .5) : 0);
+      });
+      fixAg.forEach((p, k) => p.forEach((e, j) => { op(e, IC ? 0 : 1); e.setAttribute("transform", `translate(${DX[k] + (j ? 10 : -10)},197) scale(${(.8 + .25 * Math.max(0, Math.sin(t * 4 - k)) * (1 - seg(t, B[1], B[1] + .5))).toFixed(3)})`); }));
+      abs.forEach((a, i) => {
+        const k = i >> 1, fx = a.x0 + 22 * Math.sin(t * .6 + a.ph), fy = a.y0 + 12 * Math.sin(t * .9 + a.ph), fr = a.r0 + t * 25;
+        const o0 = seg(t, B[1] + .3 + i * .2, B[1] + .9 + i * .2);
+        if (IC) {
+          const fC = ease(seg(t, B[2] + k * .3, B[2] + k * .3 + 1.5)), fD = ease(seg(t, B[3] + k * .35, B[3] + k * .35 + 1.6));
+          const cx = DX[k], cy = lerp(98, 180, fD), o = OFF[2 + (i & 1)];
+          tr(a.g, lerp(fx, cx + o.x * .8, fC), lerp(fy, cy + o.y * .8, fC), lerp(fr % 360, o.r, fC), lerp(1, .8, fC)); op(a.g, o0);
+        } else if (i % 2 === 0) {
+          const fB = ease(seg(t, B[2] + k * .3, B[2] + k * .3 + 1.6));
+          tr(a.g, lerp(fx, DX[k], fB), lerp(fy, 185, fB), lerp(fr % 360, 180, fB)); op(a.g, o0);
+        } else { tr(a.g, fx, fy, fr); op(a.g, o0 * (1 - seg(t, B[3], B[3] + 1))); }
+      });
+      freeLab.textContent = IC ? (st < 2 ? "Free antigen in blood" : st === 2 ? "Immune complexes form in blood" : "") : (st === 0 ? "Antigen fixed in the vessel wall" : st === 1 ? "IgG in blood" : st === 2 ? "IgG binds the fixed antigen" : "");
+      op(freeLab, st < 3 ? 1 : 0);
+      // complement at each site
+      const cStart = k => IC ? B[3] + k * .35 + 1.4 : B[3] + k * .3;
+      c5.forEach(c => { const t0 = cStart(c.k) + c.d, f = t < t0 ? 0 : ((t - t0) / 1.6) % 1; const r = lerp(8, 46, f);
+        tr(c.el, c.x + Math.cos(c.a) * r * 1.3, 196 + Math.sin(c.a) * r, f * 140); op(c.el, t < t0 ? 0 : seg(f, 0, .1) * (1 - seg(f, .7, 1)) * (1 - seg(t, B[5] + .5, B[5] + 1))); });
+      // neutrophils: roll in the lumen, cross the wall, release enzymes
+      neuts.forEach(n => {
+        const t0 = B[4] + n.k * .35, f1 = ease(seg(t, t0, t0 + 1.4)), f2 = ease(seg(t, t0 + 1.4, t0 + 2.2));
+        const x = lerp(-30, n.x + 30, f1), y = lerp(150, 236, f2);
+        tr(n.g, x, y, 0, 1 - .25 * Math.sin(f2 * Math.PI)); op(n.g, seg(t, t0, t0 + .3));
+      });
+      enz.forEach(e => { const t0 = B[4] + e.k * .35 + 2.2 + e.j * .25, f = t < t0 ? 0 : ((t - t0) / 1.1) % 1;
+        e.el.setAttribute("cx", lerp(e.x + 24, e.x + 4 + e.j * 4, f)); e.el.setAttribute("cy", lerp(224, 200, f)); op(e.el, t < t0 ? 0 : seg(f, 0, .1) * (1 - seg(f, .8, 1))); });
+      cracks.forEach((c, k) => draw(c, seg(t, B[4] + k * .35 + 2.6, B[4] + k * .35 + 3.4)));
+      op(neutLab, seg(t, B[4] + .4, B[4] + .8));
+      // sites
+      sites.forEach((d, i) => d.classList.toggle("on", IC ? t > B[5] + i * .45 : (i === 0 && t > B[5])));
+      sBadge.textContent = IC ? "Systemic" : "Localized"; sBadge.classList.toggle("badtxt", IC); op(sBadge, seg(t, B[5] + .4, B[5] + .9));
+      // chart
+      if (IC) {
+        cAg.setAttribute("d", curve(agF, day)); cIg.setAttribute("d", curve(igF, day));
+        band.setAttribute("width", Math.max(0, dx(Math.min(day, 13)) - dx(8)).toFixed(1)); op(band, day > 8 ? 1 : 0);
+        mark.setAttribute("d", `M${dx(day).toFixed(1)},${Y0 - YH - 2} L${dx(day).toFixed(1)},${Y0}`);
+      }
+    }
+    return { root, tp, render };
+  }
+
+  /* =====================================================================
+     9. Type IV hypersensitivity: CD4 Th1 → M1 macrophage (DTH) vs CD8 CTL direct killing
+     ===================================================================== */
+  function typeFour(root) {
+    const NAMES = {
+      cd4: ["APC presents", "Th1 → IFN-γ", "M1 macrophage", "Tissue injury", "Peaks 24–72 h"],
+      cd8: ["Antigen on MHC I", "CTL recognizes", "Perforin & granzymes", "Target cells die", "Insulin falls"]
+    };
+    const ui = shell(root, {
+      steps: NAMES.cd4, clickSteps: true, dur: 15, loop: true,
+      legend: `<span><i class="swatch" style="background:var(--t)"></i> T cell</span>
+               <span data-m="cd4"><i class="swatch" style="background:var(--apc)"></i> APC</span>
+               <span data-m="cd4"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="4" class="ifng"/></svg> IFN-γ</span>
+               <span data-m="cd4"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="4" class="ck"/></svg> inflammatory cytokines</span>
+               <span data-m="cd4"><i class="swatch" style="background:var(--e)"></i> macrophage</span>
+               <span data-m="cd8"><i class="swatch" style="background:var(--a)"></i> MHC I + peptide</span>
+               <span data-m="cd8"><svg width="12" height="12" viewBox="-6 -6 12 12"><circle r="3" class="perf"/></svg> perforin, granzymes</span>`
+    });
+    let mode = "cd4";
+    const tp = ui.tp, svg = ui.svg, legEl = ui.card.querySelector(".anim-legend");
+    const B = bounds([3, 2.8, 2.8, 3.2, 3.2]), END = B[5];
+    ui.onStep = i => { tp.t = B[i] + .01; };
+    S("rect", { x: 10, y: 10, width: 560, height: 400, rx: 10, class: "tissuebox" }, svg);
+    const tTitle = T(svg, 290, 32, "", "lab ink small", "middle");
+    // tissue cells
+    const CX = [100, 190, 280, 370, 460], CY = 330;
+    const cells = CX.map(x => { const g = S("g", {}, svg); const body = S("rect", { x: -36, y: -22, width: 72, height: 44, rx: 10, class: "tiss" }, g); S("circle", { r: 8, class: "nuc" }, g);
+      const mhc = S("path", { d: "M-6,-22 L-6,-32 M6,-22 L6,-32", class: "mhc" }, g); const pep = S("path", { d: "M-5,-34 L0,-39 L5,-34 Z", class: "tra" }, g);
+      const crack = S("path", { d: "M-22,-6 L-12,4 L-4,-4 L6,6 L16,-2", class: "crack" }, g);
+      const blebs = [[-30, -18], [30, -16], [-28, 18], [28, 18]].map(([x, y]) => S("circle", { cx: x, cy: y, r: 5, class: "bleb" }, g));
+      tr(g, x, CY); return { g, body, mhc, pep, crack, blebs }; });
+    const cLab = T(svg, 280, 384, "", "lab small", "middle");
+    // ---- CD4 path ----
+    const g4 = S("g", {}, svg);
+    const apc = S("g", {}, g4);
+    ["M-20,-30 L-44,-62", "M-36,4 L-70,10", "M-16,32 L-34,62", "M8,-36 L14,-66"].forEach(d => S("path", { d, class: "dcproc" }, apc));
+    S("circle", { r: 38, class: "apc" }, apc); S("circle", { cx: -8, cy: 4, r: 14, class: "nuc" }, apc);
+    S("path", { d: "M38,-7 L52,-7 M38,7 L52,7", class: "mhc" }, apc); S("path", { d: "M52,-5 L60,0 L52,5 Z", class: "tra" }, apc);
+    tr(apc, 120, 130);
+    T(g4, 40, 56, "APC: antigen on MHC II", "lab small");
+    const th1 = S("g", {}, g4); S("circle", { r: 30, class: "thcell" }, th1); const th1Nuc = S("circle", { cx: 6, r: 11, class: "nuc" }, th1);
+    S("path", { d: "M-30,-6 L-40,-6 M-30,6 L-40,6", class: "tcrm" }, th1);
+    const th1Lab = T(g4, 222, 182, "Th1 (CD4⁺)", "lab small", "middle");
+    const mac = S("g", {}, g4);
+    const macBody = S("path", { d: "M-40,4 C-44,-26 -18,-40 0,-38 C22,-42 44,-24 40,2 C44,28 20,38 0,36 C-24,40 -44,28 -40,4 Z", class: "macro" }, mac);
+    S("circle", { cx: 10, cy: 6, r: 12, class: "nuc" }, mac);
+    const macLab = T(g4, 420, 200, "", "lab small", "middle");
+    const ifn = [0, 1, 2, 3, 4, 5].map(i => ({ d: i * .3, el: S("circle", { r: 4.5, class: "ifng" }, g4) }));
+    const ifnLab = T(g4, 330, 100, "IFN-γ", "lab small", "middle");
+    const cks = [];
+    [2, 3, 4].forEach((c, j) => [0, 1, 2].forEach(k => cks.push({ c, d: j * .35 + k * .5, el: S("circle", { r: 4, class: "ck" }, g4) })));
+    const ckLab = T(g4, 170, 250, "Inflammatory cytokines", "lab small", "middle");
+    // ---- CD8 path ----
+    const g8 = S("g", {}, svg);
+    const ctls = [1, 3].map((c, j) => { const g = S("g", {}, g8); S("circle", { r: 26, class: "thcell" }, g); const nuc = S("circle", { cy: -4, r: 10, class: "nuc" }, g);
+      S("path", { d: "M-6,26 L-6,34 M6,26 L6,34", class: "tcrm" }, g); return { c, j, g, nuc }; });
+    const ctlLab = T(g8, 280, 236, "CD8⁺ CTLs", "lab small", "middle");
+    const perf = [];
+    ctls.forEach(c => [0, 1, 2, 3].forEach(k => perf.push({ c: c.c, j: c.j, k, el: S("circle", { r: 3, class: "perf" }, g8) })));
+    const perfLab = T(g8, 280, 276, "Perforin, granzymes", "lab small", "middle");
+    // ---- right panel ----
+    S("rect", { x: 586, y: 10, width: 204, height: 400, rx: 10, class: "panel" }, svg);
+    const p4 = S("g", {}, svg), p8 = S("g", {}, svg);
+    const hrLab = T(p4, 688, 40, "", "lab ink", "middle");
+    T(p4, 688, 62, "Swelling at the site", "lab small", "middle");
+    const HX = h => 604 + h * 2.3, HY0 = 330, HH = 170;
+    S("path", { d: `M604,${HY0} L${HX(72)},${HY0}`, class: "axis" }, p4);
+    [0, 24, 48, 72].forEach(h => { S("path", { d: `M${HX(h)},${HY0} L${HX(h)},${HY0 + 5}`, class: "axis" }, p4); T(p4, HX(h), 348, h ? h + " h" : "0", "lab small", "middle"); });
+    S("path", { d: `M${HX(0)},${HY0} L${HX(.3)},${HY0 - 120} L${HX(3)},${HY0 - 8} L${HX(72)},${HY0}`, class: "cv ghostcv" }, p4);
+    T(p4, 688, 86, "Dashed: type I (minutes)", "lab small", "middle");
+    const dth = S("path", { class: "curve" }, p4);
+    const dthLab = T(p4, HX(70), HY0 - HH - 14, "Type IV: 24–72 h", "lab small", "end");
+    const sw = h => { const f = clamp((h - 10) / 40); return f * f * (3 - 2 * f); };
+    const hrAt = t => { const K = [0, 6, 12, 24, 48, 72]; const i = stageAt(B, t); return lerp(K[i], K[i + 1], seg(t, B[i], B[i + 1])); };
+    T(p8, 688, 40, "Islet output", "lab ink", "middle");
+    const insBadge = T(p8, 688, 64, "Insulin deficiency", "lab small badtxt", "middle");
+    S("path", { d: "M612,330 L766,330", class: "axis" }, p8);
+    const vb = [["β cells", 646], ["Insulin", 730]].map(([n, x]) => { T(p8, x, 348, n, "lab small", "middle"); return S("rect", { x: x - 22, width: 44, rx: 5, class: "vbar" }, p8); });
+
+    const setMode = v => { mode = v; renameSteps(ui, NAMES[v]); showFor(legEl, v);
+      g4.style.display = p4.style.display = v === "cd4" ? "" : "none"; g8.style.display = p8.style.display = v === "cd8" ? "" : "none";
+      tTitle.textContent = v === "cd4" ? "Skin: contact dermatitis (re-exposure)" : "Pancreatic islet: type 1A diabetes";
+      cLab.textContent = v === "cd4" ? "Skin cells" : "Islet β cells"; };
+    switchCtl(ui.ctrls, "Effector T cell", [["cd4", "CD4⁺ Th1 (cytokines, macrophages)"], ["cd8", "CD8⁺ CTL (direct killing)"]], v => { setMode(v); tp.reset(); });
+    setMode("cd4");
+
+    const CAP = {
+      cd4: [
+        "Type IV is T cell-mediated. On re-exposure to the sensitizing chemical, an APC in the skin presents the antigen on MHC II to an effector Th1 cell.",
+        "The activated Th1 cell secretes IFN-γ (Th17 cells can drive similar reactions).",
+        "IFN-γ classically activates macrophages (M1). They make inflammatory cytokines and turn on intracellular killing.",
+        "Tissue injury comes from the activated macrophages and other inflammatory cells, not from the T cell itself: red, swollen, itchy skin.",
+        "Recruiting and activating cells takes time, so the response is fully developed only after 24–72 hours: delayed-type hypersensitivity."],
+      cd8: [
+        "Here the T cells are the killers. Islet β cells display a self peptide on MHC I.",
+        "Autoreactive CD8⁺ CTLs recognize the peptide–MHC I with their TCR and CD8 and attach to the β cell.",
+        "The CTL releases perforin and granzymes directly onto its target.",
+        "The β cells die by apoptosis. In type 1A diabetes CTLs are the ultimate effectors, even though islet autoantibodies are also present.",
+        "As β cells are lost, insulin falls to an absolute deficiency, causing persistent hyperglycemia."]
+    };
+
+    function render(t) {
+      const C4 = mode === "cd4";
+      const st = stageAt(B, t); ui.setStep(st); ui.setCap(NAMES[mode][st], CAP[mode][st]);
+      if (C4) {
+        const f1 = ease(seg(t, .3, 2));
+        tr(th1, lerp(520, 222, f1), 130); op(th1, seg(t, .3, .6)); th1Nuc.classList.toggle("lit", t > 2.2);
+        op(th1Lab, seg(t, 1.6, 2));
+        const fm = ease(seg(t, B[1], B[1] + 1.2)), act = seg(t, B[2], B[2] + 1);
+        tr(mac, lerp(640, 430, fm), 136, 0, 1 + .18 * act); op(mac, seg(t, B[1], B[1] + .3));
+        macBody.classList.toggle("m1", t > B[2] + .3);
+        macLab.textContent = t > B[2] + .3 ? "M1 macrophage" : "Macrophage"; op(macLab, seg(t, B[1] + .8, B[1] + 1.2));
+        ifn.forEach(c => { const t0 = B[1] + .6 + c.d, f = t < t0 ? 0 : ((t - t0) / 1.2) % 1; const p = cubic({ x: 252, y: 124 }, { x: 300, y: 96 }, { x: 350, y: 110 }, { x: 396, y: 126 }, f);
+          c.el.setAttribute("cx", p.x); c.el.setAttribute("cy", p.y); op(c.el, t < t0 ? 0 : seg(f, 0, .1) * (1 - seg(f, .8, 1)) * (1 - seg(t, B[3], B[3] + .5))); });
+        op(ifnLab, seg(t, B[1] + .5, B[1] + .9) * (1 - seg(t, B[3], B[3] + .4)));
+        cks.forEach(c => { const t0 = B[2] + 1 + c.d, f = t < t0 ? 0 : ((t - t0) / 1.4) % 1; const p = cubic({ x: 472, y: 160 }, { x: 510, y: 222 }, { x: CX[c.c], y: 250 }, { x: CX[c.c], y: CY - 26 }, f);
+          c.el.setAttribute("cx", p.x); c.el.setAttribute("cy", p.y); op(c.el, t < t0 ? 0 : seg(f, 0, .1) * (1 - seg(f, .8, 1))); });
+        op(ckLab, seg(t, B[2] + 1.2, B[2] + 1.6));
+        cells.forEach((c, i) => {
+          const hit = i >= 2, fd = hit ? seg(t, B[3] + .4 + (i - 2) * .5, B[3] + 1.6 + (i - 2) * .5) : 0;
+          c.body.classList.toggle("dying", fd > .5); draw(c.crack, fd); op(c.crack, fd > 0 ? 1 : 0);
+          c.blebs.forEach(b => op(b, 0)); op(c.mhc, 0); op(c.pep, 0); tr(c.g, CX[i], CY, 0, 1 + .08 * fd); op(c.g, 1);
+        });
+        const h = hrAt(t);
+        hrLab.textContent = Math.round(h) + " h after contact";
+        let d = ""; for (let x = 0; x <= h + 1e-6; x += 1) d += (d ? " L" : "M") + HX(x).toFixed(1) + "," + (HY0 - sw(x) * HH).toFixed(1);
+        dth.setAttribute("d", d || "M0,0"); op(dthLab, seg(h, 30, 40));
+      } else {
+        ctls.forEach(c => {
+          const t0 = .6 + c.j * .5, f = ease(seg(t, t0, t0 + 1.8));
+          const tx = CX[c.c], ty = CY - 22 - 38;
+          tr(c.g, lerp(540, tx, f), lerp(40, ty, f)); op(c.g, seg(t, t0, t0 + .3));
+          c.nuc.classList.toggle("lit", t > B[1] + .6 + c.j * .3);
+          if (t > B[3] + 1.8) { const fo = ease(seg(t, B[3] + 1.8, B[3] + 3)); tr(c.g, tx + 30 * fo, ty - 50 * fo); }
+        });
+        op(ctlLab, seg(t, B[1] + .2, B[1] + .6) * (1 - seg(t, B[3] + 1.8, B[3] + 2.2)));
+        perf.forEach(p => { const t0 = B[2] + .3 + p.j * .3 + p.k * .35, f = t < t0 ? 0 : ((t - t0) / .9) % 1;
+          p.el.setAttribute("cx", CX[p.c] - 6 + (p.k % 2) * 12); p.el.setAttribute("cy", lerp(CY - 28, CY - 8, f));
+          op(p.el, t < t0 || t > B[3] + 1 ? 0 : seg(f, 0, .1) * (1 - seg(f, .8, 1))); });
+        op(perfLab, seg(t, B[2] + .3, B[2] + .7) * (1 - seg(t, B[3] + .6, B[3] + 1)));
+        cells.forEach((c, i) => {
+          const tgt = i === 1 || i === 3, fd = tgt ? seg(t, B[3] + .2, B[3] + 1.8) : 0;
+          c.body.classList.toggle("dying", fd > .1); op(c.crack, 0);
+          c.blebs.forEach((b, k) => op(b, seg(fd, .1 + k * .1, .3 + k * .1) * (1 - seg(fd, .85, 1))));
+          op(c.mhc, seg(t, .1, .5)); op(c.pep, seg(t, .1, .5));
+          tr(c.g, CX[i], CY, 0, 1 - .35 * seg(fd, .5, 1)); op(c.g, 1 - .8 * seg(fd, .6, 1));
+        });
+        const loss = ease(seg(t, B[3] + .6, B[4] + 1.5));
+        vb.forEach((r, i) => { const v = 1 - (i ? .7 : .55) * loss, hh = 200 * v; r.setAttribute("y", 330 - hh); r.setAttribute("height", hh); r.classList.toggle("low", v < .6); });
+        op(insBadge, seg(t, B[4], B[4] + .5));
+      }
+    }
+    return { root, tp, render };
+  }
+
   /* ---------- loop ---------- */
   const scenes = [];
   let last = 0;
@@ -1032,7 +1569,7 @@ const Anim = (() => {
     requestAnimationFrame(loop);
   }
   function init() {
-    const m = { "m-x-fcrn": fcrn, "m-x-aire": aire, "m-x-type1": typeOne, "m-x-cd40": cd40, "m-x-gc": gc, "m-x-syn": synapse };
+    const m = { "m-x-fcrn": fcrn, "m-x-aire": aire, "m-x-type1": typeOne, "m-x-cd40": cd40, "m-x-gc": gc, "m-x-syn": synapse, "m-x-type2": typeTwo, "m-x-type3": typeThree, "m-x-type4": typeFour };
     for (const id in m) { const el = document.getElementById(id); if (el) scenes.push(m[id](el)); }
     requestAnimationFrame(loop);
   }

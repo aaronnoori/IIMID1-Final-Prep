@@ -272,6 +272,49 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px 0 40px}
 .anim .mem{stroke:var(--apc);stroke-width:3;fill:none}
 .anim .r-bg{stroke:var(--muted);stroke-width:6;stroke-linecap:round}
 .anim .r-a{stroke:var(--ok);stroke-width:6;stroke-linecap:round}
+/* Type II–IV hypersensitivity */
+.anim .rbc{fill:color-mix(in srgb,var(--bad) 45%,var(--panel));stroke:var(--bad);stroke-width:2;transition:fill .3s}
+.anim .rbc.dying{fill:color-mix(in srgb,var(--muted) 35%,var(--panel));stroke:var(--muted)}
+.anim .rbcin{fill:color-mix(in srgb,var(--bad) 25%,var(--panel));stroke:none}
+.anim .rhag{fill:var(--a)}
+.anim .c3b{fill:var(--warn)}
+.anim .c5a{fill:var(--accent2)}
+.anim .ghost{fill:none;stroke:var(--bad);stroke-width:1.5;stroke-dasharray:4 4}
+.anim .macro{fill:color-mix(in srgb,var(--e) 18%,var(--panel));stroke:var(--e);stroke-width:2.5;transition:fill .3s,stroke-width .3s}
+.anim .macro.m1{fill:color-mix(in srgb,var(--e) 32%,var(--panel));stroke-width:4.5}
+.anim .pore{fill:var(--panel2);stroke:var(--ink);stroke-width:2}
+.anim .nk{fill:color-mix(in srgb,var(--ok) 16%,var(--panel));stroke:var(--ok);stroke-width:2.5}
+.anim .nkgran{fill:var(--ok)}
+.anim .meter{fill:var(--line)}
+.anim .meterfill{fill:var(--ok)}.anim .meterfill.low{fill:var(--bad)}
+.anim .nerve{fill:color-mix(in srgb,var(--accent2) 14%,var(--panel));stroke:var(--accent2);stroke-width:2}
+.anim .ves{fill:var(--panel2);stroke:var(--accent2);stroke-width:1.5}
+.anim .muscle{fill:color-mix(in srgb,var(--bad) 10%,var(--panel));stroke:var(--bad);stroke-width:2}
+.anim .muscleon{fill:color-mix(in srgb,var(--ok) 22%,transparent);stroke:none}
+.anim .achr{stroke:var(--a);stroke-width:5;stroke-linecap:round;fill:none}
+.anim .ach{fill:var(--accent2)}
+.anim .na{fill:var(--t)}
+.anim .follic{fill:color-mix(in srgb,var(--h) 12%,var(--panel));stroke:var(--h);stroke-width:2}
+.anim .tshr{stroke:var(--a);stroke-width:3.5;stroke-linecap:round;fill:none}
+.anim .tsh{fill:var(--accent2)}
+.anim .t34{fill:var(--h)}
+.anim .endo2{fill:color-mix(in srgb,var(--bad) 28%,var(--panel))}
+.anim .bm{stroke:var(--muted);stroke-width:3;fill:none}
+.anim .neut{fill:color-mix(in srgb,var(--accent) 18%,var(--panel));stroke:var(--accent);stroke-width:2}
+.anim .neutnuc{fill:var(--accent2)}
+.anim .enz{fill:var(--bad)}
+.anim .sitedot{fill:var(--panel2);stroke:var(--line);stroke-width:2;transition:fill .3s,stroke .3s}
+.anim .sitedot.on{fill:var(--bad);stroke:var(--bad)}
+.anim .symband{fill:color-mix(in srgb,var(--bad) 16%,transparent)}
+.anim .cv{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.anim .cv-ag{stroke:var(--a)}.anim .cv-igg{stroke:var(--t)}
+.anim .ghostcv{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:2}
+.anim svg text.k-ag{fill:var(--a)}.anim svg text.k-igg{fill:var(--t)}.anim svg text.k-sym{fill:var(--bad)}
+.anim .ifng{fill:var(--accent)}
+.anim .tiss{fill:color-mix(in srgb,var(--h) 14%,var(--panel));stroke:var(--h);stroke-width:2;transition:fill .3s,stroke .3s}
+.anim .tiss.dying{fill:color-mix(in srgb,var(--bad) 35%,var(--panel));stroke:var(--bad)}
+.anim .perf{fill:var(--bad)}
+.anim .vbar{fill:var(--ok)}.anim .vbar.low{fill:var(--bad)}
 @media (prefers-reduced-motion: reduce){.anim-cap.flash{animation:none}}
 /* transport bar */
 .anim-tp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
