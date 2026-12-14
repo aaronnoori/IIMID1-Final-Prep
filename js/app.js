@@ -46,7 +46,7 @@
           return `<span class="chip ${cls}">${label} · ${n}</span>`;
         }).join("")}
       </div>
-      <p class="note" style="margin-bottom:0">${QUESTIONS.length} questions in total, ${figs} of them built around a figure or a set of experimental results. Four key mechanisms are animated, and every lecture has its own quick sheets.</p>`;
+      <p class="note" style="margin-bottom:0">${QUESTIONS.length} questions in total, ${figs} of them built around a figure or a set of experimental results. Six key mechanisms are animated, and every lecture has its own quick sheets.</p>`;
   })();
 
   Anim.init();

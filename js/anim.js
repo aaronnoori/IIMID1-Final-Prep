@@ -1,4 +1,5 @@
 /* Animated mechanisms: FcRn recycling · AIRE negative selection · Type I hypersensitivity · CD40L class switching
+   · germinal center selection · T-cell synapse & anergy
    Every scene is a pure render(t, mode) on top of one requestAnimationFrame loop.
    Scenes only tick while their tab is visible. All element references are local (no ids). */
 const Anim = (() => {
@@ -644,6 +645,384 @@ const Anim = (() => {
     return { root, tp, render };
   }
 
+  /* =====================================================================
+     5. Germinal center selection: dark zone → AID → light zone → FDC → Tfh → fate
+     ===================================================================== */
+  function gc(root) {
+    const names = ["Proliferate", "AID mutates", "To light zone", "Compete on FDC", "Tfh help", "Survive or die"];
+    const ui = shell(root, {
+      steps: names, clickSteps: true, dur: 18.5, loop: true,
+      legend: `<span><i class="swatch" style="background:var(--b)"></i> IgM constant region</span><span><i class="swatch" style="background:var(--t)"></i> IgG constant region</span>
+               <span><i class="swatch" style="background:var(--warn)"></i> V region, unmutated</span><span><i class="swatch" style="background:var(--ok)"></i> higher affinity</span><span><i class="swatch" style="background:var(--bad)"></i> lower affinity</span>
+               <span><svg width="18" height="16" viewBox="-9 -9 18 16"><circle r="5" class="ag"/><path d="M0,4 L0,7" class="abs c-igg"/></svg> immune complex</span>
+               <span><svg width="22" height="10" viewBox="-11 -5 22 10"><circle cx="-6" r="2.5" class="pip on"/><circle r="2.5" class="pip on"/><circle cx="6" r="2.5" class="pip"/></svg> affinity pips</span>`
+    });
+    let mode = "normal";
+    const tp = ui.tp;
+    switchCtl(ui.ctrls, "AID", [["normal", "Normal"], ["def", "AID-deficient"]], v => { mode = v; tp.reset(); });
+    const B = bounds([3, 3, 2, 3.5, 3, 4]), END = B[B.length - 1];
+    ui.onStep = i => { tp.t = B[i] + .01; };
+    const svg = ui.svg;
+    // zones and side panel
+    S("rect", { x: 8, y: 8, width: 242, height: 404, rx: 14, class: "zone dz" }, svg);
+    S("rect", { x: 258, y: 8, width: 322, height: 404, rx: 14, class: "zone" }, svg);
+    S("rect", { x: 588, y: 8, width: 204, height: 404, rx: 14, class: "zone" }, svg);
+    T(svg, 22, 30, "Dark zone", "lab ink"); T(svg, 272, 30, "Light zone", "lab ink");
+    const aidLab = T(svg, 129, 400, "", "lab small", "middle");
+    const icLab = T(svg, 272, 48, "FDC holds immune complexes", "lab small");
+    const helpLab = T(svg, 272, 48, "Tfh help: CD40L + IL-21", "lab small");
+    // affinity gauge
+    T(svg, 690, 32, "Average BCR affinity", "lab ink small", "middle");
+    S("rect", { x: 604, y: 42, width: 172, height: 16, rx: 5, class: "gauge" }, svg);
+    const aFill = S("rect", { x: 604, y: 42, height: 16, rx: 5, class: "gaugefill" }, svg);
+    T(svg, 604, 74, "low", "lab small"); T(svg, 776, 74, "high", "lab small", "end");
+    // exits
+    const pcLab = T(svg, 690, 228, "Plasma cell → bone marrow", "lab small", "middle");
+    const mbLab = T(svg, 690, 352, "Memory B → circulation", "lab small", "middle");
+    const badge = T(svg, 690, 396, "", "lab small", "middle");
+    // FDC: body + dendrites; three carry immune complexes (toward the winners' slots)
+    const F = { x: 419, y: 242 };
+    const fdc = S("g", {}, svg);
+    const dAng = [60, 130, 235, 0, 175, 290, 100, 320];
+    dAng.forEach((a, k) => { const r = a * Math.PI / 180, L = k < 3 ? 52 : 40;
+      S("path", { d: `M${F.x},${F.y} Q${F.x + Math.cos(r + .35) * L * .6},${F.y + Math.sin(r + .35) * L * .6} ${F.x + Math.cos(r) * L},${F.y + Math.sin(r) * L}`, class: "fdcproc" }, fdc); });
+    S("circle", { cx: F.x, cy: F.y, r: 24, class: "fdc" }, fdc);
+    T(fdc, F.x, F.y + 4, "FDC", "lab ink small", "middle");
+    const icHome = [60, 130, 235].map(a => { const r = a * Math.PI / 180; return { x: F.x + Math.cos(r) * 56, y: F.y + Math.sin(r) * 56 }; });
+    const ics = icHome.map(() => { const g = S("g", {}, svg); S("circle", { r: 6, class: "ag" }, g); S("path", { d: "M0,5 L0,9 M0,9 L-3,13 M0,9 L3,13", class: "abs c-igg thin" }, g); return g; });
+    // ring of light-zone slots (angle from FDC); cell i goes to slot i
+    const slotA = [60, 95, 130, 165, 200, 235, 270, 305];
+    const slot = slotA.map(a => { const r = a * Math.PI / 180; return { x: F.x + Math.cos(r) * 118, y: F.y + Math.sin(r) * 122, a, rot: ((a + 270 + 180) % 360) - 180, ix: -Math.cos(r), iy: -Math.sin(r) }; });
+    // dark-zone division tree
+    const G0 = [{ x: 130, y: 212 }], G1 = [{ x: 130, y: 128 }, { x: 130, y: 296 }];
+    const G2 = [{ x: 82, y: 128 }, { x: 178, y: 128 }, { x: 82, y: 296 }, { x: 178, y: 296 }];
+    const G3 = [{ x: 82, y: 85 }, { x: 82, y: 170 }, { x: 178, y: 85 }, { x: 178, y: 170 }, { x: 82, y: 255 }, { x: 82, y: 340 }, { x: 178, y: 255 }, { x: 178, y: 340 }];
+    // fixed mutation outcomes (0 lost … 3 high); start = 1. Winners: 0, 5 (high) and 2 (medium)
+    const OUT = [3, 1, 2, 0, 1, 3, 1, 2], WIN = [0, 2, 5];
+    const tipCls = a => a >= 3 ? "c-hi" : a === 2 ? "c-mid" : a === 1 ? "c-lo" : "c-lost";
+    // Tfh
+    const TH = { x: 540, y: 74 };
+    const contact = S("path", { class: "cd40l" }, svg);
+    const tfh = S("g", {}, svg);
+    S("circle", { r: 20, class: "thcell" }, tfh);
+    T(tfh, 0, 4, "Tfh", "lab ink small", "middle");
+    const il21 = [0, 1, 2].map(() => S("rect", { x: -3.5, y: -3.5, width: 7, height: 7, class: "il21" }, svg));
+    // cells
+    const layer = S("g", {}, svg);
+    const cells = OUT.map((o, i) => {
+      const g = S("g", {}, layer);
+      const body = S("circle", { r: 20, class: "gcb" }, g);
+      const nuc = S("circle", { r: 8, class: "nuc" }, g);
+      const bcr = [-125, -55].map(a => { const r = a * Math.PI / 180; const y = ab(g, "c-igm", "c-v"); y.setAttribute("transform", `translate(${(Math.cos(r) * 29).toFixed(1)},${(Math.sin(r) * 29).toFixed(1)}) rotate(${a + 90}) scale(.8)`); return y; });
+      const sparks = [-125, -55].map(a => { const r = a * Math.PI / 180; return S("path", { d: "M-5,0 L5,0 M0,-5 L0,5 M-3.5,-3.5 L3.5,3.5 M-3.5,3.5 L3.5,-3.5", class: "spark", transform: `translate(${(Math.cos(r) * 40).toFixed(1)},${(Math.sin(r) * 40).toFixed(1)})` }, g); });
+      const pips = S("g", {}, layer);
+      const pip = [-6, 0, 6].map(x => S("circle", { cx: x, r: 2.5, class: "pip" }, pips));
+      const blebs = [0, 1, 2, 3, 4, 5].map(() => S("circle", { r: 3.5, class: "bleb" }, layer));
+      return { i, o, g, body, nuc, bcr, sparks, pips, pip, blebs, win: WIN.indexOf(i) };
+    });
+    // plasma-cell secretion
+    const secN = [0, 1, 2, 3, 4].map(() => ab(svg, "c-igg", "c-hi"));
+    const secD = [0, 1, 2, 3, 4].map(() => pentamer(svg, "c-igm"));
+    // fate targets: winner 0 → plasma cell; winners 5 and 2 → memory B
+    const FATE = { 0: { x: 640, y: 170, pc: true }, 5: { x: 650, y: 300 }, 2: { x: 730, y: 300 } };
+    // Tfh visits winners in order 5, 2, 0 (one second each)
+    const VIS = [5, 2, 0].map(i => { const s = slot[i]; return { i, x: s.x + s.ix * 60, y: s.y + s.iy * 60 }; });
+    const lerpColor = (a, b, f) => `color-mix(in srgb, var(${b}) ${Math.round(f * 100)}%, var(${a}))`;
+    const CAP = {
+      normal: [
+        "Activated B cells move into the follicle with their Tfh cells and proliferate rapidly, forming the dark zone.",
+        "AID drives somatic hypermutation of the Ig V genes and class switching. Some mutations raise affinity; others lower it.",
+        "The mutated B cells move into the light zone, where follicular dendritic cells (FDCs) display antigen and Tfh cells wait.",
+        "FDCs hold antigen as immune complexes on their Fc and complement receptors. Antigen is limited, so the highest-affinity BCRs capture it first.",
+        "B cells that captured antigen present its peptide on MHC II to Tfh cells, which give them survival signals (CD40L + IL-21).",
+        "Cells without antigen or Tfh help die by apoptosis. Survivors become long-lived plasma cells in bone marrow or recirculating memory B cells: affinity maturation."],
+      def: [
+        "Proliferation is normal: B cells don't need AID to enter the germinal center and divide.",
+        "With no AID there is no somatic hypermutation and no class switch recombination. Every daughter keeps the original V region and stays IgM.",
+        "The unmutated B cells still move into the light zone.",
+        "They still compete for antigen on the FDC, but every BCR has the same starting affinity, so there is nothing better to select.",
+        "Tfh help is intact (unlike CD40L deficiency), so the winners still get survival signals (CD40L + IL-21).",
+        "Survivors make IgM of the original affinity: normal or high IgM, low IgG, IgA and IgE, and no affinity maturation."]
+    };
+    function render(t) {
+      const N = mode === "normal";
+      const st = stageAt(B, t); ui.setStep(st); ui.setCap(names[st], CAP[mode][st]);
+      aidLab.textContent = N ? "AID: V-gene mutation + switching" : "No AID: no mutation, no switch";
+      aidLab.classList.toggle("badtxt", !N);
+      op(aidLab, seg(t, B[1], B[1] + .4) * (1 - seg(t, B[2] + .5, B[2] + 1)));
+      op(icLab, seg(t, B[2], B[2] + .4) * (1 - seg(t, B[4] - .4, B[4])));
+      op(fdc, seg(t, B[2] - .6, B[2] + .2) * (1 - seg(t, END - .5, END)));
+      op(tfh, seg(t, B[2] - .6, B[2] + .2) * (1 - seg(t, END - .5, END)));
+      // affinity value
+      const aMut = N ? 13 / 8 : 1, aWin = N ? 8 / 3 : 1;
+      let aff = lerp(1, aMut, seg(t, B[1] + .3, B[2] - .3));
+      aff = lerp(aff, aWin, ease(seg(t, B[5] + .3, B[5] + 1.6)));
+      aFill.setAttribute("width", (172 * aff / 3).toFixed(1));
+      aFill.classList.toggle("low", !N && t > B[5] + 1);
+      // cells
+      const fT = ease(seg(t, B[2], B[3] - .2));
+      cells.forEach(c => {
+        const i = c.i, s = slot[i];
+        const p0 = G0[0], p1 = G1[i >> 2], p2 = G2[i >> 1], p3 = G3[i];
+        let x = p0.x, y = p0.y, rot = 0, sc = 1, o = 1, vis = true;
+        // enter + divide
+        const fin = ease(seg(t, 0, .8));
+        if (t < .9) { x = lerp(-30, p0.x, fin); }
+        else { const f1 = ease(seg(t, .9, 1.5)), f2 = ease(seg(t, 1.6, 2.2)), f3 = ease(seg(t, 2.3, 2.9));
+          x = lerp(lerp(lerp(p0.x, p1.x, f1), p2.x, f2), p3.x, f3); y = lerp(lerp(lerp(p0.y, p1.y, f1), p2.y, f2), p3.y, f3); }
+        // to the light zone (staggered)
+        const fm = ease(seg(t, B[2] + i * .08, B[3] - .4 + i * .03));
+        if (fm > 0) { x = lerp(x, s.x, fm); y = lerp(y, s.y, fm); rot = s.rot * fm; }
+        // compete: lunge toward the FDC
+        const tL = B[3] + .2 + (N ? [0, 1.4, .7, 2.1, 1.6, 0, 1.8, 1.0][i] : (c.win >= 0 ? c.win * .25 : 1.2 + (i % 4) * .3));
+        const lunge = c.win >= 0 ? ease(seg(t, tL, tL + .45)) * (1 - ease(seg(t, B[4] - .6, B[4]))) : Math.sin(Math.PI * seg(t, tL, tL + .9));
+        x += s.ix * 18 * lunge; y += s.iy * 18 * lunge;
+        // fate
+        if (c.win >= 0) {
+          const ft = FATE[i], ff = ease(seg(t, B[5] + .4 + c.win * .2, B[5] + 1.8 + c.win * .2));
+          x = lerp(x, ft.x, ff); y = lerp(y, ft.y, ff); rot = lerp(rot, 0, ff);
+          sc = ft.pc ? lerp(1, 1.25, ff) : lerp(1, .85, ff);
+          o = 1 - seg(t, END - .5, END);
+          c.body.classList.toggle("plasma", !!ft.pc && ff > .5);
+          c.bcr.forEach(b => op(b, ft.pc ? 1 - seg(ff, .4, .9) : 1));
+        } else {
+          const df = seg(t, B[5], B[5] + 1.2);
+          sc = 1 - .55 * df; o = 1 - seg(t, B[5] + .4, B[5] + 1.2);
+          vis = t < B[5] + 1.3;
+          c.body.classList.remove("plasma"); c.bcr.forEach(b => op(b, 1));
+          c.blebs.forEach((b, k) => { if (t < B[5]) { op(b, 0); return; } const a = k * Math.PI / 3, f = ease(seg(t, B[5], B[5] + 1.1));
+            b.setAttribute("cx", x + Math.cos(a) * 30 * f); b.setAttribute("cy", y + Math.sin(a) * 30 * f); op(b, seg(t, B[5] + .1, B[5] + .3) * (1 - seg(t, B[5] + .8, B[5] + 1.3))); });
+        }
+        if (c.win >= 0) c.blebs.forEach(b => op(b, 0));
+        c.body.classList.toggle("dying", c.win < 0 && t > B[5]);
+        c.g.style.display = vis ? "" : "none"; c.pips.style.display = vis ? "" : "none";
+        tr(c.g, x, y, rot, sc); op(c.g, o * seg(t, 0, .3));
+        // mutation: spark, then tips recolour; stems IgM → IgG
+        const tM = B[1] + .2 + i * .28;
+        c.sparks.forEach(sp => op(sp, N ? seg(t, tM, tM + .15) * (1 - seg(t, tM + .45, tM + .7)) : 0));
+        const mutated = N && t >= tM + .3;
+        c.bcr.forEach(b => { const tip = b.children[2]; tip.setAttribute("class", "abs " + (mutated ? tipCls(c.o) : "c-v"));
+          const fs = N ? ease(seg(t, B[1] + 1.4, B[2] - .2)) : 0; b.children[0].style.stroke = b.children[1].style.stroke = lerpColor("--b", "--t", fs); });
+        c.nuc.classList.toggle("aid", N && t > B[1] && t < B[2]);
+        c.nuc.classList.toggle("lit", c.win >= 0 && t > B[4] + [5, 2, 0].indexOf(i) + .7);
+        // pips follow (unrotated)
+        const pa = mutated ? c.o : 1;
+        const po = fm * (1 - (c.win >= 0 ? ease(seg(t, B[5] + .4 + c.win * .2, B[5] + 1.8 + c.win * .2)) : 0)), pox = lerp(0, -s.ix, po), poy = lerp(1, -s.iy, po), pn = Math.hypot(pox, poy) || 1;
+        c.pips.setAttribute("transform", `translate(${(x + pox / pn * 31 * sc).toFixed(1)},${(y + poy / pn * 31 * sc).toFixed(1)})`); op(c.pips, o * seg(t, 0, .3));
+        c.pip.forEach((p, k) => p.classList.toggle("on", k < pa));
+      });
+      // immune complexes: hop onto winners, then are taken in
+      ics.forEach((g, k) => {
+        const i = WIN[k], c = cells[i], s = slot[i];
+        const tL = B[3] + .2 + (N ? [0, .7, 0][k] : k * .25), f = ease(seg(t, tL + .35, tL + .75));
+        const onCell = { x: s.x + s.ix * 18 + s.ix * 24, y: s.y + s.iy * 18 + s.iy * 24 };
+        tr(g, lerp(icHome[k].x, onCell.x, f), lerp(icHome[k].y, onCell.y, f), 0, 1 - .6 * seg(t, B[4] - .5, B[4]));
+        op(g, seg(t, B[2] - .6, B[2] + .2) * (1 - seg(t, B[4] - .5, B[4]))); void c;
+      });
+      // Tfh visits winners
+      let tx = TH.x, ty = TH.y, dock = -1;
+      if (t >= B[4]) {
+        const k = Math.min(2, Math.floor((t - B[4]) / 1)), lt = t - B[4] - k, from = k ? VIS[k - 1] : TH, to = VIS[k];
+        const f = ease(seg(lt, 0, .35)); tx = lerp(from.x, to.x, f); ty = lerp(from.y, to.y, f);
+        if (lt > .35) dock = k;
+        const back = ease(seg(t, B[5] + .2, B[5] + 1.2)); tx = lerp(tx, TH.x, back); ty = lerp(ty, TH.y, back);
+        if (t >= B[5]) dock = -1;
+      }
+      tr(tfh, tx, ty);
+      op(helpLab, seg(t, B[4], B[4] + .3) * (1 - seg(t, B[5], B[5] + .3)));
+      if (dock >= 0) {
+        const w = slot[VIS[dock].i], lt = t - B[4] - dock;
+        contact.setAttribute("d", `M${tx.toFixed(1)},${ty.toFixed(1)} L${w.x.toFixed(1)},${w.y.toFixed(1)}`);
+        contact.style.strokeDasharray = "none"; op(contact, seg(lt, .35, .45));
+        il21.forEach((q, j) => { const f = seg(lt, .4 + j * .1, .8 + j * .1); q.setAttribute("transform", `translate(${lerp(tx, w.x, f).toFixed(1)},${lerp(ty, w.y, f).toFixed(1)}) rotate(${(f * 90).toFixed(0)})`); op(q, f > 0 && f < 1 ? 1 : 0); });
+      } else { op(contact, 0); il21.forEach(q => op(q, 0)); }
+      // plasma cell secretes
+      const pc = FATE[0], s0 = B[5] + 1.6, PER = 2;
+      for (let k = 0; k < 5; k++) {
+        const t0 = s0 + k * PER / 5, f = t < t0 ? 0 : ((t - t0) / PER) % 1;
+        const x = lerp(pc.x + 34, 776, f), y = pc.y + (k - 2) * 16 * f;
+        const o = (t < t0 ? 0 : 1) * seg(f, 0, .1) * (1 - seg(f, .8, 1)) * (1 - seg(t, END - .5, END));
+        tr(secN[k], x, y, 90); op(secN[k], N ? o : 0);
+        tr(secD[k], x, y, f * 90, 1); op(secD[k], N ? 0 : o);
+      }
+      op(pcLab, seg(t, B[5] + 1.8, B[5] + 2.2)); op(mbLab, seg(t, B[5] + 2.2, B[5] + 2.6));
+      badge.textContent = N ? "Affinity matured · switched to IgG" : "No affinity maturation · IgM only";
+      badge.classList.toggle("badtxt", !N); op(badge, seg(t, B[5] + 2.4, B[5] + 2.8));
+    }
+    return { root, tp, render };
+  }
+
+  /* =====================================================================
+     6. T-cell synapse and anergy: contact → signal 1 (LFA-1 switch) → SMAC → signal 2 → IL-2/CD25 → outcome
+     ===================================================================== */
+  function synapse(root) {
+    const names = ["Contact", "Signal 1", "Synapse", "Signal 2", "IL-2 & CD25", "Outcome"];
+    const ui = shell(root, {
+      steps: names, clickSteps: true, dur: 17.5, loop: true,
+      legend: `<span><i class="swatch" style="background:var(--t)"></i> TCR</span><span><i class="swatch" style="background:var(--a)"></i> MHC II</span>
+               <span><i class="swatch" style="background:var(--warn)"></i> CD28</span><span><i class="swatch" style="background:var(--h)"></i> B7</span>
+               <span><i class="swatch" style="background:var(--accent2)"></i> LFA-1</span><span><i class="swatch" style="background:var(--b)"></i> ICAM-1</span>
+               <span><i class="swatch" style="background:var(--ok)"></i> IL-2 · CD25 (IL-2Rα)</span>`
+    });
+    let mode = "mature";
+    const tp = ui.tp;
+    switchCtl(ui.ctrls, "APC", [["mature", "Mature APC (B7+)"], ["rest", "Resting APC (no B7)"]], v => { mode = v; tp.reset(); });
+    const B = bounds([2.5, 3, 2.5, 2.5, 3, 4]), END = B[B.length - 1];
+    ui.onStep = i => { tp.t = B[i] + .01; };
+    const svg = ui.svg;
+    const AX = 258; // APC contact membrane (flat)
+    const Y = { lfa: [128, 292], cd28: [166, 254], tcr: 206, cd4: 226 };
+    // ---- APC groups (mature dendritic cell with B7, resting APC without) ----
+    function apc(mature) {
+      const g = S("g", {}, svg);
+      if (mature) ["M110,84 L70,26", "M60,150 L6,128", "M50,250 L4,268", "M96,330 L52,392", "M190,82 L204,24", "M180,346 L196,404"].forEach(d => S("path", { d, class: "dcproc" }, g));
+      S("path", { d: `M${AX},108 L${AX},312 C${AX},346 220,360 160,360 C${mature ? 80 : 100},360 40,320 40,210 C40,${mature ? 100 : 110} 90,60 160,60 C220,60 ${AX},74 ${AX},108 Z`, class: mature ? "apc" : "apc rest" }, g);
+      S("circle", { cx: 140, cy: 210, r: 34, class: "nuc" }, g);
+      Y.lfa.forEach(y => { S("path", { d: `M${AX},${y} L${AX + 18},${y}`, class: "icam" }, g); S("circle", { cx: AX + 22, cy: y, r: 4.5, class: "icamk" }, g); });
+      S("path", { d: `M${AX},${Y.tcr - 7} L${AX + 20},${Y.tcr - 7} M${AX},${Y.tcr + 7} L${AX + 20},${Y.tcr + 7} M${AX + 20},${Y.tcr - 7} L${AX + 24},${Y.tcr - 11} M${AX + 20},${Y.tcr + 7} L${AX + 24},${Y.tcr + 11}`, class: "mhc" }, g);
+      S("path", { d: `M${AX + 22},${Y.tcr - 5} L${AX + 30},${Y.tcr} L${AX + 22},${Y.tcr + 5} Z`, class: "tra" }, g);
+      if (mature) Y.cd28.forEach(y => { S("path", { d: `M${AX},${y} L${AX + 20},${y}`, class: "b7" }, g); S("circle", { cx: AX + 25, cy: y, r: 5, class: "b7k" }, g); });
+      T(g, AX - 8, Y.tcr + 4, "MHC II", "lab small", "end");
+      T(g, AX - 8, Y.lfa[0] + 4, "ICAM-1", "lab small", "end");
+      if (mature) T(g, AX - 8, Y.cd28[0] + 4, "B7", "lab small", "end");
+      else T(g, AX - 8, Y.cd28[0] + 4, "no B7", "lab small badtxt", "end");
+      T(g, 150, 396, mature ? "Mature APC (B7+)" : "Resting APC (no B7)", "lab ink", "middle");
+      return g;
+    }
+    const apcM = apc(true), apcR = apc(false);
+    // ---- T cell (local coords: contact membrane at x = 0) ----
+    const tc = S("g", {}, svg);
+    const tBody = S("path", { class: "thcell" }, tc);
+    const tNuc = S("circle", { cx: 122, cy: 210, r: 28, class: "nuc" }, tc);
+    const tX = S("path", { d: "M110,198 L134,222 M134,198 L110,222", class: "xmark" }, tc);
+    const sigOut = [S("path", { d: "M10,198 L10,140", class: "route sig" }, tc), S("path", { d: "M10,214 L10,280", class: "route sig" }, tc)];
+    const sig1 = S("path", { d: "M12,218 L94,218", class: "route sig" }, tc);
+    const sig2 = [S("path", { d: "M10,172 C24,186 60,190 96,198", class: "route sig" }, tc), S("path", { d: "M18,254 C50,254 70,236 98,224", class: "route sig" }, tc)];
+    const tcr = S("path", { class: "tcrm" }, tc);
+    const cd4 = S("path", { class: "cd4" }, tc);
+    const cd28 = Y.cd28.map(() => S("path", { class: "cd28" }, tc));
+    const cd28X = Y.cd28.map(y => S("path", { d: `M-30,${y - 6} L-18,${y + 6} M-18,${y - 6} L-30,${y + 6}`, class: "xmark thin" }, tc));
+    const lfa = Y.lfa.map(() => { const g = S("g", {}, tc); const bent = S("path", { d: "M0,0 L-10,0 Q-16,0 -15,8 Q-14,13 -9,12", class: "lfa" }, g); const open = S("path", { d: "M0,0 L-24,0 M-24,-6 Q-32,0 -24,6", class: "lfa" }, g); return { g, bent, open }; });
+    const lLfa = T(tc, 26, Y.lfa[0] + 4, "", "lab small");
+    T(tc, 26, Y.tcr + 4, "TCR + CD4", "lab small");
+    T(tc, 26, Y.cd28[0] + 4, "CD28", "lab small");
+    const tLab = T(tc, 96, 396, "Naive CD4 T cell", "lab ink", "middle");
+    const il2 = [0, 1, 2, 3, 4, 5].map(() => S("circle", { r: 4.5, class: "il2" }, svg));
+    // daughters (clonal expansion)
+    const DA = [{ x: 400, y: 112 }, { x: 500, y: 168 }, { x: 400, y: 308 }, { x: 500, y: 252 }];
+    const dau = DA.map(() => { const g = S("g", {}, svg); S("circle", { r: 30, class: "thcell" }, g); S("circle", { r: 12, class: "nuc lit" }, g); return g; });
+    const expLab = T(svg, 450, 396, "Clonal expansion", "lab ink", "middle");
+    const anBadge = T(svg, 440, 32, "Anergic: no response", "lab badtxt", "middle");
+    // ---- inset: synapse face-on ----
+    S("rect", { x: 562, y: 10, width: 228, height: 214, rx: 10, class: "panel" }, svg);
+    T(svg, 676, 30, "Synapse, face-on", "lab ink small", "middle");
+    const IC = { x: 676, y: 112 };
+    S("circle", { cx: IC.x, cy: IC.y, r: 66, class: "psmac" }, svg);
+    const cs = S("circle", { cx: IC.x, cy: IC.y, r: 24, class: "csmac" }, svg);
+    let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const scat = () => { const a = rnd() * Math.PI * 2, r = 10 + rnd() * 48; return { x: IC.x + Math.cos(a) * r, y: IC.y + Math.sin(a) * r }; };
+    const dots = [];
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; dots.push({ s: scat(), e: { x: IC.x + Math.cos(a) * 11, y: IC.y + Math.sin(a) * 11 }, el: S("circle", { r: 4, class: "d-tcr" }, svg) }); }
+    for (let k = 0; k < 2; k++) dots.push({ cd28: true, s: scat(), e: { x: IC.x + (k ? 19 : -19), y: IC.y + (k ? 6 : -6) }, el: S("circle", { r: 3.5, class: "d-cd28" }, svg) });
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + .2; dots.push({ s: scat(), e: { x: IC.x + Math.cos(a) * 50, y: IC.y + Math.sin(a) * 50 }, el: S("circle", { r: 4, class: "d-lfa" }, svg) }); }
+    const cLab = T(svg, 676, 196, "c-SMAC: TCR, CD4, CD28", "lab small", "middle");
+    const pLab = T(svg, 676, 214, "p-SMAC: LFA-1–ICAM-1", "lab small", "middle");
+    // ---- inset: IL-2 receptor ----
+    S("rect", { x: 562, y: 234, width: 228, height: 178, rx: 10, class: "panel" }, svg);
+    T(svg, 676, 254, "IL-2 receptor", "lab ink small", "middle");
+    S("path", { d: "M576,360 L776,360", class: "mem" }, svg);
+    S("path", { d: "M664,360 L664,322", class: "r-bg" }, svg); S("path", { d: "M684,360 L684,322", class: "r-bg" }, svg);
+    T(svg, 664, 376, "β", "lab small", "middle"); T(svg, 684, 376, "γ", "lab small", "middle");
+    const cd25 = S("g", {}, svg); S("path", { d: "M0,360 L0,320", class: "r-a" }, cd25); T(cd25, 0, 376, "α", "lab small", "middle");
+    const il2b = S("circle", { r: 7, class: "il2" }, svg);
+    const rLab = T(svg, 676, 398, "", "lab small", "middle");
+    const CAP = {
+      mature: [
+        "A naive T cell scans an APC. Its LFA-1 is in a low-affinity form, so contacts with ICAM-1 are brief.",
+        "The TCR (with CD4) binds peptide on MHC II. This signal changes LFA-1's shape, raising its affinity for ICAM-1 and holding the cells together.",
+        "The contact organizes into a bullseye: TCR, CD4 and CD28 in the centre (c-SMAC), LFA-1 bound to ICAM-1 in the outer ring (p-SMAC).",
+        "CD28 on the T cell binds B7 on the mature APC. Signal 1 plus signal 2 activates the T cell.",
+        "The T cell secretes IL-2 and adds CD25 (IL-2Rα), turning its low-affinity βγ receptor into the high-affinity αβγ receptor. IL-2 binds back to it.",
+        "IL-2 signaling drives proliferation: one antigen-specific T cell becomes a clone."],
+      rest: [
+        "A resting APC presents self peptide on MHC II but expresses little or no B7. The T cell scans it the same way.",
+        "Signal 1 is normal: the TCR binds peptide on MHC II and LFA-1 still switches to high affinity.",
+        "The synapse still forms. Recognizing the antigen is not the problem here.",
+        "CD28 finds no B7, so the T cell gets signal 1 without signal 2.",
+        "With no co-stimulation the T cell makes no IL-2 and no CD25. Instead of activating, it becomes anergic (or may die by apoptosis).",
+        "Later, a mature B7+ APC presents the same antigen and the T cell still doesn't respond. This lasting unresponsiveness is anergy, a peripheral tolerance mechanism."]
+    };
+    function render(t) {
+      const M = mode === "mature";
+      const st = stageAt(B, t); ui.setStep(st); ui.setCap(names[st], CAP[mode][st]);
+      // APCs: mature normally; resting, then (anergy outcome) swapped for a mature one
+      const out = M ? 0 : ease(seg(t, B[5], B[5] + .8)), inn = M ? 1 : ease(seg(t, B[5] + .8, B[5] + 1.6));
+      tr(apcR, -320 * out, 0); op(apcR, M ? 0 : 1 - out);
+      tr(apcM, M ? 0 : -320 * (1 - inn), 0); op(apcM, M ? 1 : inn);
+      // T cell position: approach and jiggle, then lock on; detaches in the normal outcome
+      const fIn = ease(seg(t, 0, 1.2)), jig = Math.sin(t * 9) * 4 * seg(t, 1, 1.4) * (1 - seg(t, B[1], B[1] + .3));
+      let L = lerp(372, 322, fIn) + jig;
+      const lock = ease(seg(t, B[1] + 1.7, B[1] + 2.4)); L = lerp(L, 310, lock);
+      const loosen = M ? 0 : ease(seg(t, B[4] + 1, B[4] + 2)) * (1 - ease(seg(t, B[5] + 1.6, B[5] + 2.2)));
+      L += 10 * loosen;
+      const detach = M ? ease(seg(t, B[5], B[5] + .7)) : 0; L += 70 * detach;
+      const k = 22 * (1 - lock) + 10 * loosen;
+      const y0 = 116, y1 = 304;
+      tBody.setAttribute("d", `M0,${y0} C${-k},${y0 + 62} ${-k},${y1 - 62} 0,${y1} C24,${y1 + 44} 176,${y1 + 30} 184,210 C176,${y0 - 30} 24,${y0 - 44} 0,${y0} Z`);
+      const bx = y => { const s = (y - y0) / (y1 - y0); return -k * 3 * s * (1 - s); };
+      tr(tc, L, 0);
+      const split = M ? seg(t, B[5] + .7, B[5] + 1.3) : 0;
+      op(tc, seg(t, 0, .5) * (1 - split));
+      tBody.classList.toggle("anergic", !M && t > B[4] + .5);
+      // molecules on the T cell
+      const bT = bx(Y.tcr);
+      tcr.setAttribute("d", `M${bT},${Y.tcr - 5} L${bT - 16},${Y.tcr - 5} M${bT},${Y.tcr + 5} L${bT - 16},${Y.tcr + 5}`);
+      cd4.setAttribute("d", `M${bx(Y.cd4)},${Y.cd4} L${bx(Y.cd4) - 22},${Y.cd4 - 9}`);
+      const fC = ease(seg(t, B[3], B[3] + .6)) * (1 - (M ? 0 : 0));
+      cd28.forEach((p, j) => { const y = Y.cd28[j], b = bx(y); p.setAttribute("d", `M${b},${y} L${(b - 12 - 10 * fC).toFixed(1)},${y}`); });
+      cd28X.forEach(x => op(x, M ? 0 : seg(t, B[3] + .7, B[3] + 1) * (1 - seg(t, B[5], B[5] + .5))));
+      const fO = ease(seg(t, B[1] + 1.8, B[1] + 2.5)) * (1 - (M ? 0 : ease(seg(t, B[4] + 1, B[4] + 2)) * (1 - ease(seg(t, B[5] + 1.6, B[5] + 2.2)))));
+      lfa.forEach((o, j) => { const y = Y.lfa[j]; tr(o.g, bx(y), y); op(o.bent, 1 - fO); op(o.open, fO); });
+      lLfa.textContent = fO > .5 ? "LFA-1: high affinity" : "LFA-1: low affinity";
+      // signals
+      const s1 = seg(t, B[1] + .4, B[1] + 1.1);
+      draw(sig1, s1); op(sig1, 1 - seg(t, B[2] + 1.5, B[2] + 2));
+      sigOut.forEach(p => { draw(p, seg(t, B[1] + 1.1, B[1] + 1.8)); op(p, 1 - seg(t, B[2] + 1.5, B[2] + 2)); });
+      const s2 = M ? seg(t, B[3] + .6, B[3] + 1.4) : 0;
+      sig2.forEach(p => { draw(p, s2); op(p, M ? 1 - seg(t, B[5], B[5] + .5) : 0); });
+      // anergy re-challenge: both signals arrive but nothing happens
+      const re = M ? 0 : seg(t, B[5] + 2, B[5] + 2.8);
+      if (!M && t > B[5] + 1.8) { draw(sig1, re); op(sig1, .6); sig2.forEach(p => { draw(p, re); op(p, .6); }); }
+      tNuc.classList.toggle("lit", M && t > B[3] + 1.4);
+      op(tX, M ? 0 : seg(t, B[5] + 2.8, B[5] + 3.1));
+      op(lLfa, seg(t, .6, 1.2)); op(tLab, 1);
+      // IL-2: secreted and taken back up (autocrine)
+      il2.forEach((c, j) => {
+        const t0 = B[4] + .2 + j * .2, f = seg(t, t0, t0 + 1.4), a = (-50 + j * 20) * Math.PI / 180;
+        const x = L + 150 + Math.cos(a) * 60 * Math.sin(f * Math.PI), y = 210 + Math.sin(a) * 110 * Math.sin(f * Math.PI) + (j - 2.5) * 4;
+        c.setAttribute("cx", x); c.setAttribute("cy", y); op(c, M ? seg(f, 0, .1) * (1 - seg(f, .85, 1)) : 0);
+      });
+      // daughters
+      dau.forEach((g, j) => { const f = ease(seg(t, B[5] + .7 + (j > 1 ? .7 : 0), B[5] + 1.5 + (j > 1 ? .7 : 0))); const c0 = { x: 470, y: 210 };
+        tr(g, lerp(c0.x, DA[j].x, f), lerp(c0.y, DA[j].y, f), 0, lerp(.8, 1, f)); op(g, M ? seg(t, B[5] + .7 + (j > 1 ? .7 : 0), B[5] + 1 + (j > 1 ? .7 : 0)) * (1 - seg(t, END - .4, END)) : 0); });
+      op(expLab, M ? seg(t, B[5] + 1.2, B[5] + 1.7) : 0);
+      op(anBadge, M ? 0 : seg(t, B[5] + 3, B[5] + 3.3));
+      // face-on synapse
+      const fs = ease(seg(t, B[2], B[2] + 1.8));
+      dots.forEach(d => { d.el.setAttribute("cx", lerp(d.s.x, d.e.x, fs)); d.el.setAttribute("cy", lerp(d.s.y, d.e.y, fs)); op(d.el, seg(t, B[1] + .5, B[1] + 1));
+        if (d.cd28) d.el.classList.toggle("hollow", !M && t > B[3]); });
+      op(cs, seg(t, B[2] + 1, B[2] + 1.8)); op(cLab, seg(t, B[2] + 1.2, B[2] + 1.7)); op(pLab, seg(t, B[2] + 1.4, B[2] + 1.9));
+      // IL-2 receptor close-up
+      const fa = M ? ease(seg(t, B[4] + .6, B[4] + 1.6)) : 0;
+      tr(cd25, lerp(770, 644, fa), 0); op(cd25, fa);
+      const fb = M ? ease(seg(t, B[4] + 1.6, B[4] + 2.4)) : 0;
+      il2b.setAttribute("cx", 664); il2b.setAttribute("cy", lerp(272, 312, fb)); op(il2b, M ? seg(t, B[4] + 1.4, B[4] + 1.7) : 0);
+      rLab.textContent = M ? (fa > .5 ? "αβγ (CD25): high affinity" : "βγ: low affinity") : (t > B[4] ? "Still βγ: no CD25, no IL-2" : "βγ: low affinity");
+      rLab.classList.toggle("badtxt", !M && t > B[4]);
+    }
+    return { root, tp, render };
+  }
+
   /* ---------- loop ---------- */
   const scenes = [];
   let last = 0;
@@ -653,7 +1032,7 @@ const Anim = (() => {
     requestAnimationFrame(loop);
   }
   function init() {
-    const m = { "m-x-fcrn": fcrn, "m-x-aire": aire, "m-x-type1": typeOne, "m-x-cd40": cd40 };
+    const m = { "m-x-fcrn": fcrn, "m-x-aire": aire, "m-x-type1": typeOne, "m-x-cd40": cd40, "m-x-gc": gc, "m-x-syn": synapse };
     for (const id in m) { const el = document.getElementById(id); if (el) scenes.push(m[id](el)); }
     requestAnimationFrame(loop);
   }

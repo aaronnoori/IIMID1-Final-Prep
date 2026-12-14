@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>IIMID Immunology Study Tools</title>
+<meta name="claude:search" content="An immunology exam study app with practice multiple-choice questions on clinical vignettes, a timed 50-question weighted mock final with a score breakdown by lecture, animated immune mechanisms, a cytokine matching game and summary sheets. Dark and light themes, quiz question map, flags and saved progress. Also a question bank, flashcard-style review or exam simulator.">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -40,14 +41,14 @@
       </div>
       <div class="card feature">
         <h3>🎞 Animated Mechanisms</h3>
-        <p>Four mechanisms that are easier to see moving than to read about. Flip the switch and watch the motion change.</p>
-        <ul><li>FcRn recycling: normal vs FcRn absent</li><li>AIRE and negative selection: normal vs AIRE-deficient</li><li>Type I hypersensitivity, step by step: first exposure vs re-exposure</li><li>CD40L and class switching: normal vs CD40L-deficient</li></ul>
+        <p>Six mechanisms that are easier to see moving than to read about. Flip the switch and watch the motion change.</p>
+        <ul><li>FcRn recycling: normal vs FcRn absent</li><li>AIRE and negative selection: normal vs AIRE-deficient</li><li>Type I hypersensitivity, step by step: first exposure vs re-exposure</li><li>CD40L and class switching: normal vs CD40L-deficient</li><li>Germinal center selection: normal vs AID-deficient</li><li>T-cell synapse and anergy: mature vs resting APC</li></ul>
         <a class="btn primary" href="#animations">Watch them →</a>
       </div>
       <div class="card feature">
         <h3>🧩 Cytokine Match</h3>
-        <p>Mix-and-match drill for every cytokine across the course, now including the Treg suppressors.</p>
-        <ul><li>Match cytokine → function or cytokine → source</li><li>Rounds of 6, 10 or all 16</li><li>Full reference table underneath</li></ul>
+        <p>Mix-and-match drills: every cytokine across the course, plus Fc receptors and the hypersensitivity and tolerance disorders.</p>
+        <ul><li>Match cytokine → function or cytokine → source</li><li>Fc receptors → cells/tissue or effector function</li><li>Disorders and tolerance genes → HS type/tolerance defect or mechanism</li><li>Full reference table underneath</li></ul>
         <a class="btn primary" href="#cytokine-match">Start matching →</a>
       </div>
       <div class="card feature">
@@ -63,7 +64,15 @@
   <section class="view" id="view-quiz">
     <div class="eyebrow">Practice quiz</div>
     <h2 class="title">Practice questions</h2>
-    <div class="filters">
+    <div class="card mkbar practice-only" id="mkSetup">
+      <div class="mkbar-info"><b>Mock Final (50 Q)</b><div class="note">Weighted like the exam: 11 Cell-mediated · 10 B cell activation · 9 Humoral effector · 10 Hypersensitivity · 10 Tolerance. Drawn at random from the bank; kept separate from your practice progress.</div></div>
+      <div class="mkopts">
+        <div class="tg on" id="mkTimerTg" role="switch" aria-checked="true" tabindex="0"><span>Timer <small><input type="number" id="mkMin" value="60" min="5" max="240" step="5" aria-label="Minutes"> min countdown</small></span><span class="sw"></span></div>
+        <div class="mkfb"><span class="note">Explanations</span><div class="seg" id="mkFb"><button data-v="end" class="on">At the end</button><button data-v="each">After each question</button></div></div>
+        <div class="mkgo"><button class="btn primary" id="mkStart">Mock Final (50 Q)</button><button class="btn" id="mkNew" hidden>Start a new one</button></div>
+      </div>
+    </div>
+    <div class="filters practice-only">
       <label>Lecture <select id="fLecture"><option value="all">All</option><option value="T">Cell-mediated</option><option value="B">B cell activation</option><option value="E">Humoral effector</option><option value="H">Hypersensitivity</option><option value="A">Tolerance &amp; autoimmunity</option></select></label>
       <label>Status <select id="fStatus"><option value="all">All</option><option value="un">Unanswered</option><option value="w">Incorrect</option><option value="f">Flagged</option></select></label>
       <label>Priority <select id="fPriority"><option value="all">All</option><option value="must">Must know</option><option value="should">Should know</option><option value="nice">Nice to know</option></select></label>
@@ -71,7 +80,7 @@
       <label>Order <select id="fOrder"><option value="shuffle">Shuffled</option><option value="seq">In order</option><option value="prio">Must know first</option></select></label>
       <button class="btn" id="clearFilters">Clear filters</button>
     </div>
-    <div class="qlayout">
+    <div class="qlayout practice-only">
       <div class="card" id="qCard"></div>
       <aside class="card qside">
         <h3>Progress</h3>
@@ -84,31 +93,40 @@
         <button class="btn" id="clearAll" style="width:100%;justify-content:center;margin-top:6px">Clear all answers &amp; flags</button>
       </aside>
     </div>
+    <div class="qlayout mk-only">
+      <div class="card" id="mkCard"></div>
+      <aside class="card qside" id="mkSide"></aside>
+    </div>
   </section>
 
   <!-- ================= ANIMATED MECHANISMS ================= -->
   <section class="view" id="view-animations">
     <div class="eyebrow">Animated mechanisms</div>
     <h2 class="title">Watch the mechanism</h2>
-    <p class="lede">Four of the hardest mechanisms in the course, animated. Each has one switch that changes what you see happen.</p>
+    <p class="lede">Six of the hardest mechanisms in the course, animated. Each has one switch that changes what you see happen.</p>
     <div class="subnav" data-group="x">
       <button data-model="x-fcrn" class="on">① FcRn recycling <span class="chip e">Effector</span></button>
       <button data-model="x-aire">② AIRE &amp; negative selection <span class="chip a">Tolerance</span></button>
       <button data-model="x-type1">③ Type I hypersensitivity <span class="chip h">Hypersensitivity</span></button>
       <button data-model="x-cd40">④ CD40L &amp; class switching <span class="chip b">B cell</span></button>
+      <button data-model="x-gc">⑤ Germinal center selection <span class="chip b">B cell</span></button>
+      <button data-model="x-syn">⑥ T-cell synapse &amp; anergy <span class="chip t">Cell-mediated</span><span class="chip a">Tolerance</span></button>
     </div>
     <div class="model on" id="m-x-fcrn"></div>
     <div class="model" id="m-x-aire"></div>
     <div class="model" id="m-x-type1"></div>
     <div class="model" id="m-x-cd40"></div>
+    <div class="model" id="m-x-gc"></div>
+    <div class="model" id="m-x-syn"></div>
   </section>
 
   <!-- ================= CYTOKINE MATCH ================= -->
   <section class="view" id="view-cytokine-match">
     <div class="eyebrow">Mix &amp; match</div>
-    <h2 class="title">Cytokine Match</h2>
-    <p class="lede">Click a cytokine on the left, then its match on the right. Wrong pairs flash red and count as a miss.</p>
+    <h2 class="title" id="mTitle">Cytokine Match</h2>
+    <p class="lede">Click a <span id="mNoun">cytokine</span> on the left, then its match on the right. Wrong pairs flash red and count as a miss.</p>
     <div class="card" style="margin-bottom:16px">
+      <div style="margin-bottom:12px"><div class="note" style="margin-bottom:4px">Deck</div><div class="seg" id="mDeck"></div></div>
       <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
         <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center">
           <div><div class="note" style="margin-bottom:4px">Match to</div><div class="seg" id="mMode"><button data-v="func" class="on">Function</button><button data-v="source">Source cell</button></div></div>
@@ -121,7 +139,7 @@
     </div>
     <div class="matchgrid"><div id="mLeft" class="mcol"></div><div id="mRight" class="mcol"></div></div>
     <div id="mDone" class="callout" style="display:none;margin-top:14px"></div>
-    <details class="card" style="margin-top:20px"><summary style="cursor:pointer;font-weight:700">Reference: all cytokines (hidden so it doesn't give answers away; click to open)</summary><div class="tablewrap" style="margin-top:10px"><table class="sheet" id="mTable"></table></div></details>
+    <details class="card" style="margin-top:20px"><summary style="cursor:pointer;font-weight:700"><span id="mRefTitle">Reference: all cytokines</span> (hidden so it doesn't give answers away; click to open)</summary><div class="tablewrap" style="margin-top:10px"><table class="sheet" id="mTable"></table></div></details>
   </section>
 
   <!-- ================= SUMMARY ================= -->
@@ -208,6 +226,7 @@
       <h3 class="sumhead" style="grid-column:1/-1">Hypersensitivity and related diseases</h3>
       <div class="card"><h3>The four types at a glance <span class="chip h">Hypersensitivity</span></h3><div class="tablewrap"><table class="sheet">
         <tr><th></th><th>Type I</th><th>Type II</th><th>Type III</th><th>Type IV</th></tr>
+        <tr><td><b>Also called</b> <span class="note">(Gell &amp; Coombs)</span></td><td>Immediate</td><td>Antibody-mediated</td><td>Immune complex-mediated</td><td>Delayed-type</td></tr>
         <tr><td><b>Immune reactant</b></td><td>IgE</td><td>IgG or IgM</td><td>IgG or IgM</td><td>T cells</td></tr>
         <tr><td><b>Antigen</b></td><td>Environmental allergen</td><td>Fixed: on a cell surface or in extracellular matrix</td><td>Soluble, circulating</td><td>Presented in a tissue (processed peptide on MHC)</td></tr>
         <tr><td><b>Timing</b></td><td>Minutes; late phase 2–24 h</td><td>Hours to days</td><td>~1 week for a new antigen</td><td>24–72 h (delayed)</td></tr>
